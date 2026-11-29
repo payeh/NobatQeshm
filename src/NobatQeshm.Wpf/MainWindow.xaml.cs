@@ -36,7 +36,7 @@ public partial class MainWindow : Window
 
     public MainWindow() : this(new SessionStore()) { }
 
-    internal MainWindow(SessionStore sessionStore, Func<QeshmClient>? createClient = null)
+    internal MainWindow(SessionStore sessionStore, Func<QeshmClient>? createClient = null, string? monitorSettingsPath = null)
     {
         _sessionStore = sessionStore;
         _createClient = createClient ?? (() => new QeshmClient(logger: Log));
@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         InitializeCookieTabs();
         ResetPlatesCookie();
         InitializeMonitorSounds();
+        InitializeMonitorSettings(monitorSettingsPath ?? AppPaths.MonitorSettings);
         _logWindow.Closing += (_, e) => { if (!_closing) { e.Cancel = true; _logWindow.Hide(); } };
         _monitorTimer.Tick += MonitorTimer_Tick;
         Loaded += MainWindow_Loaded;

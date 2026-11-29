@@ -65,7 +65,6 @@
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="پلاک‌های ذخیره‌شده" Click="ManageSavedPlates_Click" Style="{StaticResource SecondaryButton}"/>
-                    <Button Content="افزودن کوکی" Click="AddCookie_Click" Style="{StaticResource SuccessButton}"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -295,16 +294,17 @@
                             </StackPanel>
                             <StackPanel Width="125">
                                 <Label Content="فاصله (دقیقه)" Target="{Binding ElementName=MonitorIntervalText}"/>
-                                <TextBox x:Name="MonitorIntervalText" Text="5" TextAlignment="Center" FlowDirection="LeftToRight"/>
+                                <TextBox x:Name="MonitorIntervalText" TextAlignment="Center" FlowDirection="LeftToRight"/>
                             </StackPanel>
                         </WrapPanel>
                         <ItemsControl x:Name="MonitorServicesItems" Margin="4"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding Name}" IsChecked="{Binding Selected}" Margin="8,4"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                         <WrapPanel>
-                            <CheckBox x:Name="MonitorAlarmCheck" Content="هشدار صوتی" IsChecked="True" VerticalAlignment="Center" Margin="8"/>
-                            <ComboBox x:Name="MonitorSoundCombo" Width="230"/>
-                            <Button Content="پخش نمونه" Click="PreviewSound_Click" Style="{StaticResource SecondaryButton}"/>
+                            <CheckBox x:Name="MonitorAlarmCheck" Content="هشدار صوتی" VerticalAlignment="Center" Margin="8"/>
+                            <ComboBox x:Name="MonitorSoundCombo" Width="230" IsEnabled="{Binding IsChecked, ElementName=MonitorAlarmCheck}"/>
+                            <Button Content="پخش نمونه" Click="PreviewSound_Click" Style="{StaticResource SecondaryButton}"
+                                    IsEnabled="{Binding IsChecked, ElementName=MonitorAlarmCheck}"/>
                             <Label Content="تعداد پخش" Target="{Binding ElementName=MonitorAlarmCountText}"/>
-                            <TextBox x:Name="MonitorAlarmCountText" Text="3" Width="55" TextAlignment="Center" FlowDirection="LeftToRight"/>
+                            <TextBox x:Name="MonitorAlarmCountText" Width="55" TextAlignment="Center" FlowDirection="LeftToRight"/>
                             <CheckBox x:Name="MonitorBalloonCheck" Content="اعلان دسکتاپ" IsChecked="True" VerticalAlignment="Center" Margin="8"/>
                         </WrapPanel>
                         <WrapPanel>

@@ -1,4 +1,5 @@
 using System.Media;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -7,7 +8,8 @@ namespace NobatQeshm.Wpf;
 public partial class MainWindow
 {
     private const string DefaultMonitorSound = "اعلان ویندوز";
-    private const string SilentMonitorSound = "بدون صدا";
+    private const int MaxMonitorInterval = 1440;
+    private const int MaxMonitorAlarmCount = 20;
     private readonly Dictionary<string, string> _windowsSounds = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _alarmQueue = new(1, 1);
     private readonly CancellationTokenSource _alarmCancellation = new();
@@ -85,8 +87,16 @@ public partial class MainWindow
     {
         if (!TryReadMonitorVehicle(out var vehicle)) return;
         var (transfer, plate, series) = vehicle;
-        if (!int.TryParse(JsonHelpers.NormalizeDigits(MonitorIntervalText.Text), out var interval) || interval is < 1 or > 1440) { Warn("فاصله بررسی باید بین ۱ تا ۱۴۴۰ دقیقه باشد."); return; }
-        if (!int.TryParse(JsonHelpers.NormalizeDigits(MonitorAlarmCountText.Text), out var alarmCount) || alarmCount is < 1 or > 20) { Warn("تعداد پخش هشدار را بین ۱ و ۲۰ وارد کنید."); return; }
+        if (!TryReadMonitorNumber(MonitorIntervalText.Text, MaxMonitorInterval, out var interval))
+        {
+            Warn("فاصله بررسی باید بین ۱ تا ۱۴۴۰ دقیقه باشد.");
+            return;
+        }
+        if (!TryReadMonitorNumber(MonitorAlarmCountText.Text, MaxMonitorAlarmCount, out var alarmCount))
+        {
+            Warn("تعداد پخش هشدار را بین ۱ و ۲۰ وارد کنید.");
+            return;
+        }
         var services = _monitorServices.Where(x => x.Selected).ToList(); if (services.Count == 0) { Warn("حداقل یک خدمت را برای پایش انتخاب کنید."); return; }
         var sound = MonitorSoundCombo.SelectedItem as string ?? DefaultMonitorSound;
         var created = new List<MonitorItem>();
@@ -191,13 +201,72 @@ public partial class MainWindow
         {
             Log($"فهرست صداهای ویندوز در دسترس نیست: {ex.Message}");
         }
-        MonitorSoundCombo.ItemsSource = new[] { DefaultMonitorSound, "هشدار ویندوز", "صدای خطا", SilentMonitorSound }.Concat(_windowsSounds.Keys).ToArray();
-        MonitorSoundCombo.SelectedIndex = 0;
+        MonitorSoundCombo.ItemsSource = new[] { DefaultMonitorSound, "هشدار ویندوز", "صدای خطا" }.Concat(_windowsSounds.Keys).ToArray();
     }
+
+    private void InitializeMonitorSettings(string path)
+    {
+        var defaults = new MonitorSettings();
+        var saved = defaults;
+        try
+        {
+            if (File.Exists(path))
+                saved = JsonSerializer.Deserialize<MonitorSettings>(File.ReadAllText(path)) ?? defaults;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Log($"خواندن تنظیمات پایش ممکن نبود: {error.Message}");
+        }
+
+        saved = saved with
+        {
+            IntervalMinutes = IsValidMonitorNumber(saved.IntervalMinutes, MaxMonitorInterval) ? saved.IntervalMinutes : defaults.IntervalMinutes,
+            AlarmCount = IsValidMonitorNumber(saved.AlarmCount, MaxMonitorAlarmCount) ? saved.AlarmCount : defaults.AlarmCount,
+            Sound = MonitorSoundCombo.Items.Contains(saved.Sound) ? saved.Sound : defaults.Sound
+        };
+        MonitorIntervalText.Text = saved.IntervalMinutes.ToString();
+        MonitorAlarmCountText.Text = saved.AlarmCount.ToString();
+        MonitorSoundCombo.SelectedItem = saved.Sound;
+        MonitorAlarmCheck.IsChecked = saved.AlarmEnabled;
+
+        void SaveSettings()
+        {
+            var settings = new MonitorSettings(
+                TryReadMonitorNumber(MonitorIntervalText.Text, MaxMonitorInterval, out var interval) ? interval : saved.IntervalMinutes,
+                TryReadMonitorNumber(MonitorAlarmCountText.Text, MaxMonitorAlarmCount, out var count) ? count : saved.AlarmCount,
+                MonitorSoundCombo.SelectedItem as string ?? saved.Sound,
+                MonitorAlarmCheck.IsChecked == true);
+            if (settings == saved) return;
+            try
+            {
+                var temporary = path + ".tmp";
+                File.WriteAllText(temporary, JsonSerializer.Serialize(settings));
+                File.Move(temporary, path, overwrite: true);
+                saved = settings;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Log($"ذخیرهٔ تنظیمات پایش انجام نشد: {error.Message}");
+            }
+        }
+
+        MonitorIntervalText.TextChanged += (_, _) => SaveSettings();
+        MonitorAlarmCountText.TextChanged += (_, _) => SaveSettings();
+        MonitorSoundCombo.SelectionChanged += (_, _) => SaveSettings();
+        MonitorAlarmCheck.Checked += (_, _) => SaveSettings();
+        MonitorAlarmCheck.Unchecked += (_, _) => SaveSettings();
+    }
+
+    private static bool TryReadMonitorNumber(string text, int max, out int value) =>
+        int.TryParse(JsonHelpers.NormalizeDigits(text), out value) && IsValidMonitorNumber(value, max);
+
+    private static bool IsValidMonitorNumber(int value, int max) => value >= 1 && value <= max;
+
+    private sealed record MonitorSettings(int IntervalMinutes = 5, int AlarmCount = 3, string Sound = DefaultMonitorSound, bool AlarmEnabled = true);
 
     private void PlayAlarm(string name, int repeat)
     {
-        if (name == SilentMonitorSound || _closing) return;
+        if (_closing) return;
         _windowsSounds.TryGetValue(name, out var path);
         var cancellation = _alarmCancellation.Token;
         _ = Task.Run(async () =>

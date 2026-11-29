@@ -13,6 +13,7 @@ public static class AppPaths
     public static string Advertising => Path.Combine(DataDirectory, "receipt_advertising.json");
     public static string ActivationLease => Path.Combine(DataDirectory, "activation.dat");
     public static string WindowSize => Path.Combine(DataDirectory, "window-size.json");
+    public static string MonitorSettings => Path.Combine(DataDirectory, "monitor-settings.json");
     private static string CreateDataDirectory()
     {
         // Same directory as the Python version: existing accounts and plates remain available.
