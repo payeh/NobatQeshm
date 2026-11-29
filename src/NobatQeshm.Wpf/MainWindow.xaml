@@ -7,6 +7,15 @@
         WindowStartupLocation="CenterScreen" Closing="Window_Closing"
         SourceInitialized="Window_SourceInitialized" StateChanged="Window_StateChanged">
     <Window.Resources>
+        <Style x:Key="CookiePickerRow" TargetType="DockPanel">
+            <Setter Property="DockPanel.Dock" Value="Top"/>
+            <Setter Property="Margin" Value="8,4,8,0"/>
+            <Setter Property="LastChildFill" Value="False"/>
+        </Style>
+        <Style x:Key="CookiePicker" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Width" Value="320"/>
+            <Setter Property="DisplayMemberPath" Value="Display"/>
+        </Style>
         <Style x:Key="ProfileCopyButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="MinWidth" Value="32"/>
             <Setter Property="MinHeight" Value="32"/>
@@ -51,78 +60,23 @@
                 <Image Source="Assets/icon.ico" Width="50" Height="50" Margin="10,0" FlowDirection="LeftToRight"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
                     <TextBlock Text="سامانه نوبت قشم" FontSize="22" FontWeight="Bold" Foreground="White"/>
-                    <TextBlock x:Name="SessionHeaderText" Text="وضعیت ورود نامشخص" Foreground="#D2E2EE"
+                    <TextBlock x:Name="SessionHeaderText" Text="کوکی موردنظر را در هر تب انتخاب کنید" Foreground="#D2E2EE"
                                Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="پلاک‌های ذخیره‌شده" Click="ManageSavedPlates_Click" Style="{StaticResource SecondaryButton}"/>
+                    <Button Content="افزودن کوکی" Click="AddCookie_Click" Style="{StaticResource SecondaryButton}"/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <TabControl x:Name="MainTabs" Grid.Row="1">
-            <TabItem Header="ورود">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="6">
-                        <GroupBox Header="حساب‌های ذخیره‌شده">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <ComboBox x:Name="SavedAccountsCombo" Grid.Column="0" DisplayMemberPath="Display" SelectionChanged="SavedAccountsCombo_SelectionChanged"/>
-                                <Button Grid.Column="1" Content="ورود با حساب" Click="RestoreSession_Click" Style="{StaticResource SuccessButton}"/>
-                                <Button Grid.Column="2" Content="حذف حساب" Click="DeleteSession_Click" Style="{StaticResource DangerButton}"/>
-                                <TextBlock x:Name="SavedAccountStatusText" Grid.Column="3" Margin="12,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
-                            </Grid>
-                        </GroupBox>
-                        <GroupBox Header="ورود با کد ملی و موبایل">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="220"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <Label Content="کد ملی" Target="{Binding ElementName=NationalCodeText}"/>
-                                    <TextBox x:Name="NationalCodeText" Grid.Column="1" MaxLength="10" TextAlignment="Center" FlowDirection="LeftToRight"/>
-                                    <Label Grid.Column="2" Content="شماره موبایل" Target="{Binding ElementName=MobileText}" Margin="8,0"/>
-                                    <TextBox x:Name="MobileText" Grid.Column="3" MaxLength="11" TextAlignment="Center" FlowDirection="LeftToRight"/>
-                                </Grid>
-                                <Border Style="{StaticResource CardStyle}" Background="#F8FAFC" Margin="4,10,4,4">
-                                    <StackPanel>
-                                        <WrapPanel>
-                                            <Label Content="کد امنیتی" Target="{Binding ElementName=CaptchaText}"/>
-                                            <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="White"
-                                                    CornerRadius="4" Width="210" Height="68" Margin="4">
-                                                <Image x:Name="CaptchaImage" Stretch="Uniform" Margin="3" FlowDirection="LeftToRight"
-                                                       AutomationProperties.Name="تصویر کد امنیتی"/>
-                                            </Border>
-                                            <TextBox x:Name="CaptchaText" FontSize="18" FontWeight="Bold" MaxLength="5" TextAlignment="Center"
-                                                     Width="92" VerticalAlignment="Center" FlowDirection="LeftToRight"/>
-                                            <Button x:Name="RefreshCaptchaButton" Content="تصویر جدید" Click="RefreshCaptcha_Click"
-                                                    VerticalAlignment="Center" Style="{StaticResource SecondaryButton}"/>
-                                            <CheckBox x:Name="AutoCaptchaCheck" Content="تشخیص خودکار" IsChecked="True" VerticalAlignment="Center" Margin="10,0"/>
-                                        </WrapPanel>
-                                        <TextBlock x:Name="CaptchaStatusText" Text="در حال دریافت تصویر…" Foreground="{StaticResource MutedBrush}"
-                                                   TextWrapping="Wrap" Margin="4,6,4,0"/>
-                                    </StackPanel>
-                                </Border>
-                                <Button x:Name="RequestOtpButton" Content="ارسال کد فعال‌سازی" Click="RequestOtp_Click"
-                                        IsEnabled="False" HorizontalAlignment="Left" Style="{StaticResource SuccessButton}"/>
-                                <Separator Margin="4,10"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="220"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <Label Content="کد فعال‌سازی"/>
-                                    <PasswordBox x:Name="OtpText" Grid.Column="1" MaxLength="12" FlowDirection="LeftToRight"/>
-                                    <Button Grid.Column="2" Content="تأیید و ورود" Click="VerifyOtp_Click" Style="{StaticResource SuccessButton}"/>
-                                </Grid>
-                            </StackPanel>
-                        </GroupBox>
-                        <Border Style="{StaticResource CardStyle}" Padding="18">
-                            <StackPanel>
-                                <TextBlock x:Name="LoginStatusTitle" Text="وضعیت ورود" FontSize="17" FontWeight="Bold"/>
-                                <TextBlock x:Name="LoginStatusText" Text="هنوز وارد نشده‌اید." Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <TabItem Header="نوبت‌دهی">
+        <TabControl x:Name="MainTabs" Grid.Row="1" SelectionChanged="MainTabs_SelectionChanged">
+            <TabItem x:Name="BookingTab" Header="نوبت‌دهی">
+                <DockPanel>
+                    <DockPanel Style="{StaticResource CookiePickerRow}">
+                        <Label Content="انتخاب کوکی" Target="{Binding ElementName=BookingCookieCombo}"/>
+                        <ComboBox x:Name="BookingCookieCombo" Style="{StaticResource CookiePicker}"/>
+                    </DockPanel>
                 <TabControl x:Name="ReservationTabs" Margin="6">
                     <TabItem Header="نوبت جدید">
                         <Grid Margin="6">
@@ -303,11 +257,16 @@
                         </Grid>
                     </TabItem>
                 </TabControl>
+                </DockPanel>
             </TabItem>
 
             <TabItem x:Name="MonitorTab" Header="پایش نوبت">
                 <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <GroupBox Header="نشست پایش"><DockPanel><ComboBox x:Name="MonitorAccountCombo" Width="360" DisplayMemberPath="Display" SelectionChanged="MonitorAccountCombo_SelectionChanged" DockPanel.Dock="Left"/><TextBlock x:Name="MonitorAccountStatusText" Text="نشست موردنظر برای پایش را انتخاب کنید." Margin="12,0"/></DockPanel></GroupBox>
+                    <DockPanel Style="{StaticResource CookiePickerRow}">
+                        <Label Content="انتخاب کوکی" Target="{Binding ElementName=MonitorCookieCombo}"/>
+                        <ComboBox x:Name="MonitorCookieCombo" Style="{StaticResource CookiePicker}"/>
+                        <TextBlock x:Name="MonitorAccountStatusText" Text="کوکی پایش را انتخاب کنید." Margin="8,0" TextWrapping="Wrap"/>
+                    </DockPanel>
                     <GroupBox Grid.Row="1" Header="افزودن به پایش"><StackPanel>
                         <WrapPanel>
                             <StackPanel Width="282">
@@ -351,7 +310,12 @@
                 </Grid>
             </TabItem>
 
-            <TabItem Header="مشخصات">
+            <TabItem x:Name="ProfileTab" Header="مشخصات">
+                <DockPanel>
+                    <DockPanel Style="{StaticResource CookiePickerRow}">
+                        <Label Content="انتخاب کوکی" Target="{Binding ElementName=ProfileCookieCombo}"/>
+                        <ComboBox x:Name="ProfileCookieCombo" Style="{StaticResource CookiePicker}"/>
+                    </DockPanel>
                 <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <DockPanel><Button Content="به‌روزرسانی مشخصات" Click="LoadProfile_Click" DockPanel.Dock="Left"/><TextBlock x:Name="ProfileStatusText" Text="پس از ورود به‌صورت خودکار بارگذاری می‌شود" Margin="12,0"/></DockPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><StackPanel>
@@ -380,9 +344,15 @@
                         <GroupBox Header="اطلاعات تکمیلی"><ItemsControl x:Name="ExtraFields" ItemsPanel="{StaticResource ProfileFieldsPanel}" ItemTemplate="{StaticResource ProfileFieldCard}"/></GroupBox>
                     </StackPanel></ScrollViewer>
                 </Grid>
+                </DockPanel>
             </TabItem>
 
-            <TabItem Header="پلاک‌ها">
+            <TabItem x:Name="PlatesTab" Header="پلاک‌ها">
+                <DockPanel>
+                    <DockPanel Style="{StaticResource CookiePickerRow}">
+                        <Label Content="انتخاب کوکی" Target="{Binding ElementName=PlatesCookieCombo}"/>
+                        <ComboBox x:Name="PlatesCookieCombo" Style="{StaticResource CookiePicker}"/>
+                    </DockPanel>
                 <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <DockPanel><StackPanel Orientation="Horizontal" DockPanel.Dock="Left"><Button x:Name="AddPlateButton" Content="افزودن" Click="AddPlate_Click" Style="{StaticResource SuccessButton}"/><Button Content="بارگذاری لیست" Click="LoadPlates_Click"/></StackPanel><StackPanel Orientation="Horizontal"><Button Content="صفحه قبل" Click="PreviousPlatePage_Click" Style="{StaticResource SecondaryButton}"/><Button Content="صفحه بعد" Click="NextPlatePage_Click" Style="{StaticResource SecondaryButton}"/><TextBlock x:Name="PlatePageText" Text="صفحه ۱" Margin="10,0"/></StackPanel></DockPanel>
                     <TextBlock x:Name="PlateAddInfoText" Grid.Row="1" Foreground="{StaticResource MutedBrush}" Margin="8,4" TextWrapping="Wrap"/>
@@ -396,28 +366,47 @@
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
+                </DockPanel>
             </TabItem>
 
-            <TabItem Header="نرخ خدمات">
+            <TabItem x:Name="PricesTab" Header="نرخ خدمات">
+                <DockPanel>
+                    <DockPanel Style="{StaticResource CookiePickerRow}">
+                        <Label Content="انتخاب کوکی" Target="{Binding ElementName=PricesCookieCombo}"/>
+                        <ComboBox x:Name="PricesCookieCombo" Style="{StaticResource CookiePicker}"/>
+                    </DockPanel>
                 <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <Button Content="دریافت نرخ‌ها" Click="LoadPrices_Click" HorizontalAlignment="Left"/>
                     <DataGrid x:Name="PricesGrid" Grid.Row="1" Margin="6"><DataGrid.Columns><DataGridTextColumn Header="شناسه" Binding="{Binding Id}" Width="0.8*" ElementStyle="{StaticResource TableCellText}"/><DataGridTextColumn Header="نوع خدمت / خودرو" Binding="{Binding Type}" Width="3*" ElementStyle="{StaticResource TableCellText}"/><DataGridTextColumn Header="مبلغ" Binding="{Binding FormattedPrice}" SortMemberPath="Price" Width="1.15*" ElementStyle="{StaticResource TableCellText}"/></DataGrid.Columns></DataGrid>
                 </Grid>
+                </DockPanel>
             </TabItem>
 
-            <TabItem Header="تردد">
+            <TabItem x:Name="TrafficTab" Header="تردد">
+                <DockPanel>
+                    <DockPanel Style="{StaticResource CookiePickerRow}">
+                        <Label Content="انتخاب کوکی" Target="{Binding ElementName=TrafficCookieCombo}"/>
+                        <ComboBox x:Name="TrafficCookieCombo" Style="{StaticResource CookiePicker}"/>
+                    </DockPanel>
                 <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <DockPanel><StackPanel Orientation="Horizontal" DockPanel.Dock="Left"><Button Content="بارگذاری" Click="LoadTraffic_Click"/><Button Content="صفحه قبل" Click="PreviousTrafficPage_Click" Style="{StaticResource SecondaryButton}"/><Button Content="صفحه بعد" Click="NextTrafficPage_Click" Style="{StaticResource SecondaryButton}"/><TextBlock x:Name="TrafficPageText" Text="صفحه ۱" Margin="10,0"/></StackPanel><Button Content="نمایش/بستن جزئیات" Click="ToggleTrafficDetails_Click" Style="{StaticResource SecondaryButton}"/></DockPanel>
                     <DataGrid x:Name="TrafficGrid" Grid.Row="1" Margin="6" SelectionChanged="TrafficGrid_SelectionChanged"><DataGrid.Columns><DataGridTextColumn Header="شناسه" Binding="{Binding Id}" Width="0.8*" ElementStyle="{StaticResource TableCellText}"/><DataGridTextColumn Header="تاریخ / ساعت" Binding="{Binding Date}" Width="1.3*" ElementStyle="{StaticResource TableCellText}"/><DataGridTextColumn Header="پلاک" Binding="{Binding Plate}" Width="1.3*" ElementStyle="{StaticResource TableCellText}"/><DataGridTextColumn Header="تعداد" Binding="{Binding Quantity}" Width="0.65*" ElementStyle="{StaticResource TableCellText}"/><DataGridTextColumn Header="نوع" Binding="{Binding Type}" Width="1.15*" ElementStyle="{StaticResource TableCellText}"/><DataGridTextColumn Header="مبلغ" Binding="{Binding Price}" Width="1.15*" ElementStyle="{StaticResource TableCellText}"/><DataGridTextColumn Header="پیگیری" Binding="{Binding Trace}" Width="1.15*" ElementStyle="{StaticResource TableCellText}"/><DataGridTextColumn Header="پرداخت" Binding="{Binding Payment}" Width="*" ElementStyle="{StaticResource TableCellText}"/></DataGrid.Columns></DataGrid>
                     <GroupBox x:Name="TrafficDetailsBox" Grid.Row="2" Header="جزئیات سطر انتخاب‌شده" Visibility="Collapsed"><TextBox x:Name="TrafficDetailsText" Height="130" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FlowDirection="LeftToRight"/></GroupBox>
                 </Grid>
+                </DockPanel>
             </TabItem>
 
-            <TabItem Header="تشخیص API">
+            <TabItem x:Name="DiagnosticsTab" Header="تشخیص API">
+                <DockPanel>
+                    <DockPanel Style="{StaticResource CookiePickerRow}">
+                        <Label Content="انتخاب کوکی" Target="{Binding ElementName=DiagnosticsCookieCombo}"/>
+                        <ComboBox x:Name="DiagnosticsCookieCombo" Style="{StaticResource CookiePicker}"/>
+                    </DockPanel>
                 <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <StackPanel Orientation="Horizontal"><Button Content="قرارداد مدیریت پلاک" Click="PlateContract_Click"/><Button Content="قرارداد ثبت نوبت" Click="ReservationContract_Click"/><Button Content="وضعیت ورود / CSRF" Click="AuthDiagnostics_Click"/></StackPanel>
                     <TextBox x:Name="DiagnosticsText" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="14" FlowDirection="LeftToRight"/>
                 </Grid>
+                </DockPanel>
             </TabItem>
 
             <TabItem Header="درباره برنامه">

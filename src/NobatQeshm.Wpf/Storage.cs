@@ -24,17 +24,22 @@ public static class AppPaths
 
 public sealed class SessionStore
 {
+    private readonly string _path;
+
+    public SessionStore() : this(AppPaths.Sessions) { }
+    internal SessionStore(string path) => _path = path;
+
     private static JsonObject Empty() => new() { ["version"] = 1, ["last"] = "", ["profiles"] = new JsonObject() };
     private JsonObject Read()
     {
-        try { return JsonNode.Parse(File.ReadAllText(AppPaths.Sessions, Encoding.UTF8)) as JsonObject ?? Empty(); }
+        try { return JsonNode.Parse(File.ReadAllText(_path, Encoding.UTF8)) as JsonObject ?? Empty(); }
         catch { return Empty(); }
     }
-    private static void Write(JsonObject data)
+    private void Write(JsonObject data)
     {
-        var temp = AppPaths.Sessions + ".tmp";
+        var temp = _path + ".tmp";
         File.WriteAllText(temp, data.ToJsonString(JsonHelpers.Options), new UTF8Encoding(false));
-        File.Move(temp, AppPaths.Sessions, true);
+        File.Move(temp, _path, true);
     }
     public List<SavedProfile> Profiles()
     {
@@ -85,6 +90,13 @@ public sealed class SessionStore
     {
         var data = Read();
         if ((data["profiles"] as JsonObject)?[nationalCode] is JsonObject row) { row["expired"] = expired; Write(data); }
+    }
+    public void UpdateName(string nationalCode, string name)
+    {
+        var data = Read();
+        if ((data["profiles"] as JsonObject)?[nationalCode] is not JsonObject row) return;
+        row["name"] = name;
+        Write(data);
     }
     public void Delete(string nationalCode)
     {

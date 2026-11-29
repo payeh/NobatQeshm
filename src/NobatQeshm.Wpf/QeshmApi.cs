@@ -27,7 +27,6 @@ public sealed class QeshmClient : IDisposable
     private readonly HttpClient _http;
     private readonly Action<string> _log;
     public string BaseUrl { get; }
-    public Dictionary<string, string> LastLoginInputs { get; } = [];
 
     public QeshmClient(string baseUrl = DefaultBaseUrl, Action<string>? logger = null)
     {
@@ -70,6 +69,9 @@ public sealed class QeshmClient : IDisposable
             if (response.StatusCode == HttpStatusCode.TooManyRequests || obj.Int("status") == 429)
                 throw new QeshmApiException("سامانه تعداد درخواست‌ها را محدود کرده است. کمی صبر کنید و دوباره تلاش کنید.",
                     HttpStatusCode.TooManyRequests, 429, obj);
+            if (path.StartsWith("/api/private/", StringComparison.Ordinal) &&
+                (response.StatusCode == HttpStatusCode.Unauthorized || obj.Int("status") == 401))
+                throw new QeshmApiException("کوکی حساب معتبر نیست. دوباره وارد شوید.", HttpStatusCode.Unauthorized, 401, obj);
             if (!response.IsSuccessStatusCode)
             {
                 var message = obj.Text("msg", "message");
@@ -95,8 +97,6 @@ public sealed class QeshmClient : IDisposable
         captchaText = JsonHelpers.NormalizeDigits(captchaText);
         if (string.IsNullOrWhiteSpace(captchaId)) throw new QeshmApiException("شناسه کد امنیتی موجود نیست؛ آن را به‌روزرسانی کنید.");
         if (!Regex.IsMatch(captchaText, "^[0-9]{5}$")) throw new QeshmApiException("کد امنیتی باید دقیقاً ۵ رقم باشد.");
-        LastLoginInputs["codeMelli"] = nationalCode;
-        LastLoginInputs["mob"] = mobile;
         return JsonRequestAsync(HttpMethod.Post, "/api/auth/signinVerify", new JsonObject
         {
             ["codeMelli"] = nationalCode, ["mob"] = mobile, ["captchaId"] = captchaId, ["captchaText"] = captchaText
@@ -133,7 +133,7 @@ public sealed class QeshmClient : IDisposable
             }
             catch (Exception ex) when (ex is not QeshmApiException { HttpStatus: HttpStatusCode.TooManyRequests }) { last = ex; }
         }
-        throw new QeshmApiException($"تأیید OTP به نشست معتبر نرسید{(last is null ? "." : $": {last.Message}")}", inner: last);
+        throw new QeshmApiException($"تأیید کد ورود ناموفق بود{(last is null ? "." : $": {last.Message}")}", inner: last);
     }
 
     public Task<JsonObject> GetProfileAsync(CancellationToken token = default) => JsonRequestAsync(HttpMethod.Post, "/api/private/profile/get-info", token: token);
@@ -150,7 +150,6 @@ public sealed class QeshmClient : IDisposable
     public async Task<SavedPlate> VerifySavedPlateAsync(SavedPlate plate, string serviceId, CancellationToken token = default)
     {
         var response = await ReservationAvailabilityAsync(serviceId, plate.TransferCode, plate.Number, plate.Series, token);
-        if (response.Int("status") == 401) throw new QeshmApiException("نشست ورود معتبر نیست. دوباره وارد شوید.", HttpStatusCode.Unauthorized);
         var vehicle = response.Object("vehicleInfo") ?? throw new QeshmApiException("سامانه مشخصات پلاک را تأیید نکرد.");
         var transfer = JsonHelpers.NormalizeDigits(vehicle.Text("transferCode")); var number = JsonHelpers.NormalizeDigits(vehicle.Text("plkNumber")); var series = JsonHelpers.NormalizeDigits(vehicle.Text("plkSeriesNumber"));
         if (transfer != plate.TransferCode || number != plate.Number || (plate.Series.Length > 0 && series != plate.Series)) throw new QeshmApiException("کد شماره‌گذاری، پلاک یا سری با اطلاعات سامانه مطابقت ندارد.");
@@ -162,6 +161,8 @@ public sealed class QeshmClient : IDisposable
         _log("GET /panel/pelak/reservation (لیست نوع خدمت)");
         string html;
         try { html = await _http.GetStringAsync(Url("/panel/pelak/reservation"), token); }
+        catch (HttpRequestException ex) { throw new QeshmApiException($"دریافت نوع خدمت‌ها ناموفق بود: {ex.Message}", ex.StatusCode, inner: ex); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception ex) { throw new QeshmApiException($"دریافت نوع خدمت‌ها ناموفق بود: {ex.Message}", inner: ex); }
         var normalized = WebUtility.HtmlDecode(html);
         for (var i = 0; i < 3; i++) normalized = normalized.Replace("\\\"", "\"");
@@ -207,7 +208,12 @@ public sealed class QeshmClient : IDisposable
                 if (name.Length > 0) results.Add(new() { Id = match.Groups["id"].Value.Trim(), Name = name });
             }
         }
-        if (results.Count == 0) throw new QeshmApiException("لیست نوع خدمت در صفحه رزرو پیدا نشد. نشست ورود را بررسی کنید.");
+        if (results.Count == 0)
+        {
+            if (!SessionIsValid(await GetSessionAsync(token)))
+                throw new QeshmApiException("کوکی حساب معتبر نیست. دوباره وارد شوید.", HttpStatusCode.Unauthorized);
+            throw new QeshmApiException("لیست نوع خدمت در صفحه رزرو پیدا نشد.");
+        }
         return results;
     }
 
@@ -286,10 +292,6 @@ public sealed class QeshmClient : IDisposable
             }
             catch { }
         }
-    }
-    public void ClearAuthCookies()
-    {
-        foreach (Cookie c in _cookies.GetAllCookies()) if (c.Name.Contains("next-auth", StringComparison.OrdinalIgnoreCase) || c.Name.StartsWith("__Host-") || c.Name.StartsWith("__Secure-")) c.Expired = true;
     }
     public async Task<byte[]> DownloadAsync(string path, CancellationToken token = default) => await _http.GetByteArrayAsync(Url(path), token);
     public static JsonObject SessionUser(JsonObject? session) => session?.Object("user") ?? [];

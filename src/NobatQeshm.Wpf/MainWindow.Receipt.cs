@@ -12,6 +12,7 @@ public partial class MainWindow
     private WebView2? _receiptPreview;
     private Task<CoreWebView2>? _receiptBrowserTask;
     private string? _previewHtml;
+    private ulong? _previewNavigationId;
     private bool _receiptReady;
     private bool _copyingReceipt;
 
@@ -24,14 +25,21 @@ public partial class MainWindow
         OpenReceiptButton.IsEnabled = hasReceipt;
         SaveReceiptButton.IsEnabled = hasReceipt;
         CopyReceiptCodeButton.IsEnabled = hasReceipt;
-        if (!hasReceipt || !ReceiptHost.IsLoaded || !ReceiptTab.IsSelected) return;
+        if (!hasReceipt)
+        {
+            HideReceiptPreview();
+            return;
+        }
+        if (!ReceiptHost.IsLoaded || !ReceiptTab.IsSelected) return;
 
+        var receipt = _lastReceipt;
         try
         {
             var browser = await (_receiptBrowserTask ??= InitializeReceiptBrowserAsync());
-            if (_closing) return;
-            var html = ReceiptService.BuildHtml(_lastReceipt, _advertising);
+            if (_closing || !ReferenceEquals(receipt, _lastReceipt)) return;
+            var html = ReceiptService.BuildHtml(receipt, _advertising);
             if (html == _previewHtml) return;
+            HideReceiptPreview();
             _previewHtml = html;
             _receiptReady = false;
             CopyReceiptImageButton.IsEnabled = false;
@@ -40,7 +48,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            if (_closing) return;
+            if (_closing || !ReferenceEquals(receipt, _lastReceipt)) return;
             _receiptReady = false;
             CopyReceiptImageButton.IsEnabled = false;
             ReceiptPreviewStatus.Text = "پیش‌نمایش داخل برنامه در دسترس نیست. از «باز کردن در مرورگر» استفاده کنید.";
@@ -49,21 +57,35 @@ public partial class MainWindow
         }
     }
 
+    private void HideReceiptPreview()
+    {
+        _previewHtml = null;
+        _previewNavigationId = null;
+        _receiptReady = false;
+        CopyReceiptImageButton.IsEnabled = false;
+        if (_receiptPreview is not null) _receiptPreview.Visibility = Visibility.Collapsed;
+        ReceiptPreviewStatus.Text = "رسید آخرین نوبت ثبت‌شده اینجا نمایش داده می‌شود.";
+        ReceiptPreviewStatus.Visibility = Visibility.Visible;
+    }
+
     private async Task<CoreWebView2> InitializeReceiptBrowserAsync()
     {
         var environment = await CoreWebView2Environment.CreateAsync(
             userDataFolder: Path.Combine(AppPaths.DataDirectory, "ReceiptWebView"));
-        var view = new WebView2 { FlowDirection = FlowDirection.LeftToRight };
+        var view = new WebView2 { FlowDirection = FlowDirection.LeftToRight, Visibility = Visibility.Collapsed };
         _receiptPreview = view;
         ReceiptHost.Content = view;
         await view.EnsureCoreWebView2Async(environment);
         var browser = view.CoreWebView2;
         browser.Settings.AreDefaultContextMenusEnabled = false;
         browser.Settings.AreDevToolsEnabled = false;
+        browser.NavigationStarting += (_, args) => _previewNavigationId = args.NavigationId;
         browser.NavigationCompleted += (_, args) =>
         {
-            if (args.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
+            if (_previewHtml is null || args.NavigationId != _previewNavigationId ||
+                args.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
             _receiptReady = args.IsSuccess;
+            view.Visibility = _receiptReady ? Visibility.Visible : Visibility.Collapsed;
             CopyReceiptImageButton.IsEnabled = _receiptReady && !_copyingReceipt;
             ReceiptPreviewStatus.Text = _receiptReady ? "" : "بارگذاری پیش‌نمایش رسید ناموفق بود.";
             ReceiptPreviewStatus.Visibility = _receiptReady ? Visibility.Collapsed : Visibility.Visible;
@@ -83,10 +105,12 @@ public partial class MainWindow
     {
         if (!_receiptReady || _copyingReceipt || _receiptPreview?.CoreWebView2 is not { } browser) return;
         _copyingReceipt = true;
+        var receipt = _lastReceipt;
         CopyReceiptImageButton.IsEnabled = false;
         try
         {
             var image = await CaptureReceiptAsync(browser);
+            if (!ReferenceEquals(receipt, _lastReceipt)) return;
             Clipboard.SetImage(image);
             SetStatus("عکس رسید در کلیپ‌بورد کپی شد.");
         }

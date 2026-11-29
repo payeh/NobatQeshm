@@ -12,10 +12,9 @@ namespace NobatQeshm.Wpf;
 
 public partial class MainWindow : Window
 {
-    private readonly QeshmClient _client;
-    private readonly SessionStore _sessionStore = new();
+    private readonly SessionStore _sessionStore;
+    private readonly Func<QeshmClient> _createClient;
     private readonly SavedPlateStore _savedPlateStore = new();
-    private readonly ObservableCollection<SavedProfile> _savedProfiles = [];
     private readonly ObservableCollection<SavedPlate> _savedPlates = [];
     private readonly ObservableCollection<PlateRow> _plates = [];
     private readonly ObservableCollection<PriceRow> _prices = [];
@@ -26,10 +25,6 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ServiceOption> _monitorServices = [];
     private readonly DispatcherTimer _monitorTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly LogWindow _logWindow = new();
-    private JsonObject _activeSession = [];
-    private string _activeSavedCode = "";
-    private string _captchaId = "";
-    private bool _captchaBusy;
     private JsonObject? _bookingSearch;
     private JsonObject _lastReceipt = [];
     private ReceiptAdvertising _advertising = AdvertisingStore.Load();
@@ -39,19 +34,22 @@ public partial class MainWindow : Window
     private int _platePage = 1, _platePages = 1, _trafficPage = 1, _trafficPages = 1;
     private bool _plateCanAdd;
 
-    public MainWindow()
+    public MainWindow() : this(new SessionStore()) { }
+
+    internal MainWindow(SessionStore sessionStore, Func<QeshmClient>? createClient = null)
     {
+        _sessionStore = sessionStore;
+        _createClient = createClient ?? (() => new QeshmClient(logger: Log));
         InitializeComponent();
         RestoreWindowSize(AppPaths.WindowSize);
-        _client = new(logger: Log);
-        SavedAccountsCombo.ItemsSource = _savedProfiles;
-        MonitorAccountCombo.ItemsSource = _savedProfiles;
         SavedPlateBookingCombo.ItemsSource = _savedPlates;
         SavedPlateMonitorCombo.ItemsSource = _savedPlates;
         PlatesGrid.ItemsSource = _plates; PricesGrid.ItemsSource = _prices; TrafficGrid.ItemsSource = _traffic;
         ReservationCards.ItemsSource = _reservations; AvailableSessionsGrid.ItemsSource = _available;
         MonitorGrid.ItemsSource = _monitors; MonitorServicesItems.ItemsSource = _monitorServices;
         MonitorServicesItems.ItemTemplate = BuildMonitorServiceTemplate();
+        InitializeCookieTabs();
+        ResetPlatesCookie();
         InitializeMonitorSounds();
         _logWindow.Closing += (_, e) => { if (!_closing) { e.Cancel = true; _logWindow.Hide(); } };
         _monitorTimer.Tick += MonitorTimer_Tick;
@@ -74,23 +72,11 @@ public partial class MainWindow : Window
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         Loaded -= MainWindow_Loaded;
-        RefreshSavedAccounts(); RefreshSavedPlates(); _monitorTimer.Start();
-        await RefreshCaptchaAsync();
-        var last = _sessionStore.LastCode();
-        if (last.Length > 0)
-        {
-            SavedAccountsCombo.SelectedItem = _savedProfiles.FirstOrDefault(x => x.NationalCode == last);
-            await RestoreSessionAsync(last, silent: true);
-        }
-    }
-
-    private void RefreshSavedAccounts(string selectCode = "")
-    {
-        var selected = selectCode.Length > 0 ? selectCode : (SavedAccountsCombo.SelectedItem as SavedProfile)?.NationalCode;
-        _savedProfiles.Clear(); foreach (var item in _sessionStore.Profiles()) _savedProfiles.Add(item);
-        if (!string.IsNullOrWhiteSpace(selected)) SavedAccountsCombo.SelectedItem = _savedProfiles.FirstOrDefault(x => x.NationalCode == selected);
-        if (SavedAccountsCombo.SelectedItem is null && _savedProfiles.Count > 0) SavedAccountsCombo.SelectedIndex = 0;
-        MonitorAccountStatusText.Text = _savedProfiles.Count == 0 ? "برای ذخیره نشست، ابتدا وارد شوید." : "نشست موردنظر برای پایش را انتخاب کنید.";
+        RefreshCookiePickers(_sessionStore.LastCode());
+        RefreshSavedPlates();
+        _cookieTabsLoaded = true;
+        _monitorTimer.Start();
+        if (VisibleCookieTab is { } tab) await LoadCookieTabAsync(tab);
     }
 
     private void RefreshSavedPlates()
@@ -143,156 +129,41 @@ public partial class MainWindow : Window
         _logWindow.Show();
         _logWindow.Activate();
     }
-    private void ManageSavedPlates_Click(object sender, RoutedEventArgs e) => new SavedPlatesWindow(_savedPlateStore, VerifySavedPlateAsync) { Owner = this, Changed = RefreshSavedPlates }.ShowDialog();
-    private async Task<SavedPlate> VerifySavedPlateAsync(SavedPlate plate, SavedPlate? original)
+    private void ManageSavedPlates_Click(object sender, RoutedEventArgs e)
+    {
+        var tab = VisibleCookieTab ?? _cookieTabs[BookingTab];
+        new SavedPlatesWindow(_savedPlateStore, (plate, original) => VerifySavedPlateAsync(tab, plate, original))
+        {
+            Owner = this,
+            Changed = RefreshSavedPlates
+        }.ShowDialog();
+    }
+
+    private Task<SavedPlate> VerifySavedPlateAsync(CookieTab tab, SavedPlate plate, SavedPlate? original)
     {
         if (original is not null && original.TransferCode == plate.TransferCode && original.Number == plate.Number && original.Series == plate.Series)
-            return plate with { VehicleName = original.VehicleName };
-        if (!QeshmClient.SessionIsValid(_activeSession)) throw new QeshmApiException("برای بررسی پلاک، ابتدا از تب ورود وارد شوید.");
-        var services = ServiceCombo.ItemsSource as IEnumerable<ServiceOption> ?? await _client.GetReservationServiceTypesAsync();
-        var service = services.FirstOrDefault(x => x.Name.Contains("نقل و انتقال")) ?? services.FirstOrDefault() ?? throw new QeshmApiException("خدمت فعالی برای بررسی پلاک پیدا نشد.");
-        return await _client.VerifySavedPlateAsync(plate, service.Id);
-    }
-
-    private void SavedAccountsCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (SavedAccountsCombo.SelectedItem is not SavedProfile profile) return;
-        NationalCodeText.Text = profile.NationalCode; if (profile.Mobile.Length > 0) MobileText.Text = profile.Mobile;
-        SavedAccountStatusText.Text = profile.Expired || JsonHelpers.IsExpired(profile.Expires) ? "منقضی — ورود مجدد لازم است" : "ذخیره‌شده";
-    }
-    private async void RestoreSession_Click(object sender, RoutedEventArgs e) { if (SavedAccountsCombo.SelectedItem is SavedProfile p) await RestoreSessionAsync(p.NationalCode); }
-    private async Task RestoreSessionAsync(string code, bool silent = false)
-    {
-        var profile = _sessionStore.Get(code);
-        if (profile is null) return;
-        var session = await RunAsync("بازیابی و بررسی نشست ذخیره‌شده", async () =>
+            return Task.FromResult(plate with { VehicleName = original.VehicleName });
+        if (tab.Connection is not { } connection)
+            throw new QeshmApiException("برای بررسی پلاک یک کوکی انتخاب کنید یا از «افزودن کوکی» وارد شوید.");
+        return RequestWithCookieAsync(tab, connection, async (client, _) =>
         {
-            if (profile.Expired || JsonHelpers.IsExpired(profile.Expires)) throw new QeshmApiException("نشست ذخیره‌شده منقضی شده است.");
-            var cookies = _sessionStore.LoadCookies(code); if (cookies.Count == 0) throw new QeshmApiException("کوکی ذخیره‌شده قابل بازیابی نیست.");
-            _client.ImportCookies(cookies); var value = await _client.GetSessionAsync();
-            if (!QeshmClient.SessionIsValid(value)) throw new QeshmApiException("نشست ذخیره‌شده معتبر نیست.");
-            return value;
-        }, !silent);
-        if (session is null) { _sessionStore.MarkExpired(code); RefreshSavedAccounts(code); return; }
-        _activeSession = session; _activeSavedCode = code; NationalCodeText.Text = code; MobileText.Text = profile.Mobile;
-        UpdateSessionUi(profile.Name); PersistSession(); await AutoLoadUserDataAsync();
-    }
-    private void DeleteSession_Click(object sender, RoutedEventArgs e)
-    {
-        if (SavedAccountsCombo.SelectedItem is not SavedProfile p || MessageBox.Show(this, $"نشست ذخیره‌شده {p.Name} حذف شود؟", "حذف حساب", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        _sessionStore.Delete(p.NationalCode); if (_activeSavedCode == p.NationalCode) { _activeSavedCode = ""; _activeSession = []; _client.ClearAuthCookies(); UpdateBookingAccountMessage(); } RefreshSavedAccounts();
-    }
-
-    private async void RefreshCaptcha_Click(object sender, RoutedEventArgs e) => await RefreshCaptchaAsync();
-    private async Task RefreshCaptchaAsync()
-    {
-        if (_captchaBusy) return;
-        _captchaBusy = true;
-        RefreshCaptchaButton.IsEnabled = false;
-        RequestOtpButton.IsEnabled = false;
-        _captchaId = "";
-        CaptchaText.Clear();
-        CaptchaImage.Source = null;
-        CaptchaStatusText.Text = "در حال دریافت تصویر…";
-        try
-        {
-            var result = await RunAsync("دریافت تصویر کد امنیتی", async () =>
-            {
-                var data = await _client.GetCaptchaAsync();
-                CaptchaImage.Source = CaptchaImageRenderer.Render(data.Text("svg"));
-                return data;
-            }, showErrors: false);
-            if (result is null)
-            {
-                CaptchaStatusText.Text = "تصویر دریافت نشد. جزئیات خطا در نوار وضعیت است.";
-                return;
-            }
-
-            _captchaId = result.Text("captchaId");
-            var detected = result.Text("detectedCode");
-            if (AutoCaptchaCheck.IsChecked == true && detected.Length == 5) CaptchaText.Text = detected;
-            CaptchaStatusText.Text = CaptchaText.Text.Length == 0
-                ? "پنج رقم تصویر را وارد کنید." : "کد وارد شد. می‌توانید آن را با تصویر تطبیق دهید.";
-        }
-        finally
-        {
-            _captchaBusy = false;
-            RefreshCaptchaButton.IsEnabled = true;
-            RequestOtpButton.IsEnabled = _captchaId.Length > 0;
-        }
-    }
-    private async void RequestOtp_Click(object sender, RoutedEventArgs e)
-    {
-        if (_captchaBusy || _captchaId.Length == 0) return;
-        var code = JsonHelpers.NormalizeDigits(NationalCodeText.Text);
-        var mobile = JsonHelpers.NormalizeDigits(MobileText.Text);
-        if (code.Length == 0 || mobile.Length == 0) { Warn("کد ملی و شماره موبایل را وارد کنید."); return; }
-        var captcha = JsonHelpers.NormalizeDigits(CaptchaText.Text);
-        if (captcha.Length != 5 || !captcha.All(char.IsAsciiDigit)) { Warn("پنج رقم تصویر کد امنیتی را وارد کنید."); return; }
-
-        var captchaId = _captchaId;
-        _captchaId = "";
-        _captchaBusy = true;
-        RefreshCaptchaButton.IsEnabled = false;
-        RequestOtpButton.IsEnabled = false;
-        try
-        {
-            var result = await RunAsync("ارسال کد فعال‌سازی", () => _client.RequestOtpAsync(code, mobile, captchaId, captcha));
-            if (result is null) return;
-            LoginStatusTitle.Text = "پاسخ سامانه";
-            LoginStatusText.Text = result.Text("msg", "message");
-            OtpText.Focus();
-        }
-        finally
-        {
-            _captchaBusy = false;
-            RefreshCaptchaButton.IsEnabled = true;
-            CaptchaStatusText.Text = "برای درخواست دوبارهٔ پیامک، «تصویر جدید» را بزنید.";
-        }
-    }
-    private async Task VerifyLoginAsync()
-    {
-        var code = JsonHelpers.NormalizeDigits(NationalCodeText.Text); var mobile = JsonHelpers.NormalizeDigits(MobileText.Text); var otp = OtpText.Password.Trim();
-        if (code.Length == 0 || mobile.Length == 0 || otp.Length == 0) { Warn("کد ملی، موبایل و کد فعال‌سازی را وارد کنید."); return; }
-        var session = await RunAsync("تأیید کد فعال‌سازی و تشکیل نشست", () => _client.VerifyOtpAsync(code, mobile, otp));
-        if (session is null) return;
-        _activeSession = session; _activeSavedCode = code; PersistSession(); UpdateSessionUi(); LoginStatusTitle.Text = "ورود موفق"; LoginStatusTitle.Foreground = Brushes.SeaGreen; LoginStatusText.Text = "نشست به‌صورت امن ذخیره شد. اطلاعات در حال بارگذاری است.";
-        await AutoLoadUserDataAsync();
-    }
-    private void PersistSession(JsonObject? person = null)
-    {
-        if (!QeshmClient.SessionIsValid(_activeSession)) return;
-        var user = QeshmClient.SessionUser(_activeSession);
-        var code = JsonHelpers.NormalizeDigits(user.TextOr(_activeSavedCode, "codeMelli", "MelliCode"));
-        if (code.Length == 0) return;
-        var existing = _sessionStore.Get(code);
-        var name = FirstPersonName($"{person?.Text("FirstName")} {person?.Text("LastName")}",
-            person?.Text("name", "fullName"), existing?.Name, user.Text("name", "fullName"));
-        if (name.Length == 0) name = "کاربر";
-        var mobile = _client.LastLoginInputs.GetValueOrDefault("mob") ?? MobileText.Text.Trim(); if (mobile.Length == 0) mobile = existing?.Mobile ?? "";
-        _sessionStore.Save(name, code, mobile, _activeSession.Text("expires"), _client.ExportCookies()); _activeSavedCode = code; RefreshSavedAccounts(code);
-    }
-    private void UpdateSessionUi(string displayName = "")
-    {
-        var user = QeshmClient.SessionUser(_activeSession); var code = user.Text("codeMelli"); var saved = _sessionStore.Get(code); var name = displayName.Length > 0 ? displayName : saved?.Name ?? "";
-        SessionHeaderText.Text = $"وارد شده‌اید{(name.Length > 0 ? $" | {name}" : "")}{(code.Length > 0 ? $" | {code}" : "")}";
-        LoginStatusTitle.Text = "نشست معتبر است"; LoginStatusTitle.Foreground = Brushes.SeaGreen; LoginStatusText.Text = "ورود فعال است و نیازی به دریافت مجدد OTP نیست.";
-        UpdateBookingAccountMessage();
-    }
-    private async Task AutoLoadUserDataAsync()
-    {
-        await LoadServicesAsync();
-        await Task.WhenAll(LoadProfileAsync(), LoadReservationsAsync(), LoadPlatesAsync(), LoadPricesAsync(), LoadTrafficAsync());
+            var services = ReferenceEquals(tab.Picker, BookingCookieCombo) ? ServiceCombo.ItemsSource as IEnumerable<ServiceOption> : null;
+            services ??= await client.GetReservationServiceTypesAsync();
+            var service = services.FirstOrDefault(item => item.Name.Contains("نقل و انتقال")) ?? services.FirstOrDefault()
+                ?? throw new QeshmApiException("خدمت فعالی برای بررسی پلاک پیدا نشد.");
+            return await client.VerifySavedPlateAsync(plate, service.Id);
+        });
     }
 
     private async void LoadProfile_Click(object sender, RoutedEventArgs e) => await LoadProfileAsync();
     private async Task LoadProfileAsync()
     {
-        var session = _activeSession;
-        var data = await RunAsync("دریافت مشخصات کاربر", () => _client.GetProfileAsync()); if (data is null) return;
-        if (!ReferenceEquals(session, _activeSession)) return;
+        var tab = _cookieTabs[ProfileTab];
+        if (tab.Connection is not { } connection) return;
+        var data = await RunCookieAsync(tab, "دریافت مشخصات کاربر", (client, _) => client.GetProfileAsync());
+        if (data is null || !IsCurrentCookie(tab, connection)) return;
         var p = QeshmClient.ExtractPerson(data); if (p.Count == 0) { Warn("شیء مشخصات شخص در پاسخ پیدا نشد."); return; }
-        var sessionCode = JsonHelpers.NormalizeDigits(QeshmClient.SessionUser(session).TextOr(_activeSavedCode, "codeMelli", "MelliCode"));
+        var sessionCode = connection.Profile.NationalCode;
         var personCode = JsonHelpers.NormalizeDigits(p.Text("MelliCode", "codeMelli"));
         if (sessionCode.Length > 0 && personCode.Length > 0 && sessionCode != personCode)
         {
@@ -312,7 +183,11 @@ public partial class MainWindow : Window
         ExtraFields.ItemsSource = Fields(("وضعیت تأهل", p.Bool("IsSingle") ? "مجرد" : "متأهل"), ("جنسیت", p.Bool("IsMale") ? "مرد" : "زن"), ("مقیم", p.Bool("IsResident") ? "بله" : "خیر"), ("ایمیل", V("Email")), ("شماره بیمه", V("InsurNum")), ("اشتراک برق", V("EshterkBargh")));
         ProfileImage.Source = null;
         CopyProfilePhotoButton.IsEnabled = false;
-        PersistSession(p); UpdateSessionUi(fullName);
+        if (fullName != "کاربر" && fullName != _sessionStore.Get(sessionCode)?.Name)
+        {
+            try { _sessionStore.UpdateName(sessionCode, fullName); RefreshCookiePickers(); UpdateBookingAccountMessage(); }
+            catch (Exception error) { Log($"ذخیرهٔ نام حساب: {error.Message}"); }
+        }
         try
         {
             var photo = p.Text("userPic");
@@ -321,10 +196,24 @@ public partial class MainWindow : Window
                 ? Convert.FromBase64String(photo[(photo.IndexOf(',') + 1)..])
                 : photo.Length > 300 && !photo.StartsWith("http")
                     ? Convert.FromBase64String(photo)
-                    : await _client.DownloadAsync(photo);
-            if (ReferenceEquals(session, _activeSession)) ProfilePhoto(bytes);
+                    : await RequestWithCookieAsync(tab, connection, (client, _) => client.DownloadAsync(photo));
+            if (IsCurrentCookie(tab, connection)) ProfilePhoto(bytes);
         }
         catch (Exception ex) { Log("نمایش عکس پروفایل ناموفق بود: " + ex.Message); }
+    }
+
+    private void ResetProfileCookie()
+    {
+        ProfileNameText.Text = "مشخصات کاربر هنوز بارگذاری نشده است";
+        ProfileStatusText.Text = "کوکی حساب را انتخاب کنید.";
+        ProfileStatusText.Foreground = (Brush)FindResource("MutedBrush");
+        ProfileImage.Source = null;
+        CopyProfileNameButton.IsEnabled = false;
+        CopyProfilePhotoButton.IsEnabled = false;
+        PersonalFields.ItemsSource = null;
+        ResidenceFields.ItemsSource = null;
+        JobFields.ItemsSource = null;
+        ExtraFields.ItemsSource = null;
     }
     private static List<ProfileField> Fields(params (string Label, string Value)[] fields) => fields.Select(x => new ProfileField { Label = x.Label, Value = x.Value }).ToList();
     private void ProfilePhoto(byte[] bytes)
@@ -376,6 +265,7 @@ public partial class MainWindow : Window
         else if (!_closing)
         {
             _monitorTimer.Start();
+            ScheduleCookieRenewal();
         }
     }
 }

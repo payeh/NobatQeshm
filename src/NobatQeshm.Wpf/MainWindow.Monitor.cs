@@ -1,5 +1,4 @@
 using System.Media;
-using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -12,38 +11,66 @@ public partial class MainWindow
     private readonly Dictionary<string, string> _windowsSounds = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _alarmQueue = new(1, 1);
     private readonly CancellationTokenSource _alarmCancellation = new();
-    private List<CookieInfo> _monitorCookies = [];
-    private int _monitorRevision;
+    private bool _monitorCookieReady;
 
     private void SavedPlateMonitorCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (SavedPlateMonitorCombo.SelectedItem is not SavedPlate p) return; MonitorTransferText.Text = p.TransferCode; MonitorPlateText.Text = p.Number; MonitorSeriesText.Text = p.Series;
     }
-    private async void MonitorAccountCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void ResetMonitorCookie()
     {
-        if (MonitorAccountCombo.SelectedItem is not SavedProfile profile) return;
-        _monitorRevision++; var revision = _monitorRevision; _monitorCookies = []; _monitorServices.Clear(); AddMonitorButton.IsEnabled = false; RefreshMonitorServicesButton.IsEnabled = false;
-        MonitorAccountStatusText.Text = "در حال بررسی نشست پایش ...";
-        var cookies = await RunAsync("بررسی نشست پایش", async () =>
+        _monitorCookieReady = false;
+        _monitorServices.Clear();
+        AddMonitorButton.IsEnabled = false;
+        RefreshMonitorServicesButton.IsEnabled = _cookieTabs[MonitorTab].Connection is not null;
+        MonitorAccountStatusText.Text = "کوکی پایش را انتخاب کنید.";
+        foreach (var item in _monitors)
         {
-            if (profile.Expired || JsonHelpers.IsExpired(profile.Expires)) throw new QeshmApiException("نشست انتخاب‌شده منقضی شده است.");
-            var saved = _sessionStore.LoadCookies(profile.NationalCode); if (saved.Count == 0) throw new QeshmApiException("نشست انتخاب‌شده قابل بازیابی نیست.");
-            using var client = new QeshmClient(logger: Log); client.ImportCookies(saved); var session = await client.GetSessionAsync();
-            var user = QeshmClient.SessionUser(session); if (!QeshmClient.SessionIsValid(session) || user.Text("codeMelli") != profile.NationalCode) throw new QeshmApiException("نشست انتخاب‌شده معتبر نیست.");
-            return client.ExportCookies();
-        });
-        if (cookies is null || revision != _monitorRevision) { MonitorAccountStatusText.Text = "نشست پایش معتبر نیست."; return; }
-        _monitorCookies = cookies; RefreshMonitorServicesButton.IsEnabled = true; MonitorAccountStatusText.Text = "نشست پایش فعال است."; await LoadMonitorServicesAsync(revision);
-        foreach (var item in _monitors.Where(x => x.Enabled)) { item.NextDue = DateTime.Now; item.Refresh(); }
+            item.TotalSlots = 0;
+            item.LastCheck = null;
+            item.NextDue = null;
+            item.LastResult = item.Enabled ? "در انتظار کوکی" : "متوقف";
+            item.Refresh();
+        }
+        UpdateMonitorSummary();
     }
-    private async void RefreshMonitorServices_Click(object sender, RoutedEventArgs e) => await LoadMonitorServicesAsync(_monitorRevision);
-    private async Task LoadMonitorServicesAsync(int revision)
+
+    private async void RefreshMonitorServices_Click(object sender, RoutedEventArgs e) => await LoadMonitorServicesAsync();
+
+    private async Task LoadMonitorServicesAsync()
     {
-        if (_monitorCookies.Count == 0) return; MonitorAccountStatusText.Text = "در حال دریافت خدمات پایش ..."; var snapshot = _monitorCookies.ToList();
-        var rows = await RunAsync("دریافت خدمات پایش", async () => { using var client = new QeshmClient(logger: Log); client.ImportCookies(snapshot); return await client.GetReservationServiceTypesAsync(); });
-        if (rows is null || revision != _monitorRevision) return; var selected = _monitorServices.Where(x => x.Selected).Select(x => x.Id).ToHashSet(); _monitorServices.Clear(); foreach (var item in rows) { item.Selected = selected.Contains(item.Id); _monitorServices.Add(item); }
-        AddMonitorButton.IsEnabled = rows.Count > 0; MonitorAccountStatusText.Text = $"نشست پایش فعال است. {rows.Count} خدمت در دسترس است.";
+        var tab = _cookieTabs[MonitorTab];
+        if (tab.Connection is not { } connection) return;
+        MonitorAccountStatusText.Text = "در حال دریافت خدمات پایش…";
+        var rows = await RunCookieAsync(tab, "دریافت خدمات پایش", (client, _) => client.GetReservationServiceTypesAsync());
+        if (!IsCurrentCookie(tab, connection)) return;
+        if (rows is null)
+        {
+            MonitorAccountStatusText.Text = "دریافت خدمات ناموفق بود.";
+            return;
+        }
+        var selected = _monitorServices.Where(x => x.Selected).Select(x => x.Id).ToHashSet();
+        _monitorServices.Clear();
+        foreach (var service in rows)
+        {
+            service.Selected = selected.Contains(service.Id);
+            _monitorServices.Add(service);
+        }
+        if (!_monitorCookieReady)
+        {
+            _monitorCookieReady = true;
+            foreach (var item in _monitors.Where(x => x.Enabled))
+            {
+                item.LastResult = "در صف بررسی";
+                item.NextDue = DateTime.Now;
+                item.Refresh();
+            }
+            UpdateMonitorSummary();
+        }
+        AddMonitorButton.IsEnabled = rows.Count > 0;
+        MonitorAccountStatusText.Text = $"کوکی پایش فعال است. {rows.Count} خدمت در دسترس است.";
     }
+
     private async void AddMonitor_Click(object sender, RoutedEventArgs e)
     {
         if (!TryReadMonitorVehicle(out var vehicle)) return;
@@ -63,18 +90,26 @@ public partial class MainWindow
         UpdateMonitorSummary(); foreach (var item in created) await CheckMonitorItemAsync(item);
     }
 
-    private void CheckAllServices_Click(object sender, RoutedEventArgs e)
+    private async void CheckAllServices_Click(object sender, RoutedEventArgs e)
     {
-        if (_monitorCookies.Count == 0)
+        var tab = _cookieTabs[MonitorTab];
+        if (tab.Connection is not { } connection)
         {
-            Warn("ابتدا یک نشست معتبر برای پایش انتخاب کنید.");
+            Warn("ابتدا یک کوکی برای پایش انتخاب کنید.");
             return;
         }
         if (!TryReadMonitorVehicle(out var vehicle)) return;
         var (transfer, plate, series) = vehicle;
-        using var client = new QeshmClient(_client.BaseUrl, Log);
-        client.ImportCookies(_monitorCookies.ToList());
+        var cookies = await RunCookieAsync(tab, "بررسی کوکی پایش", (account, _) => Task.FromResult(account.ExportCookies()));
+        if (cookies is null || !IsCurrentCookie(tab, connection)) return;
+        using var client = _createClient();
+        client.ImportCookies(cookies);
         var dialog = new ServiceAvailabilityWindow(client, transfer, plate, series) { Owner = this };
+        dialog.CookieExpired += () =>
+        {
+            ExpireCookie(tab, connection);
+            dialog.Close();
+        };
         dialog.ShowDialog();
     }
 
@@ -95,16 +130,23 @@ public partial class MainWindow
         PlayAlarm(MonitorSoundCombo.SelectedItem as string ?? DefaultMonitorSound, 1);
     private async void MonitorTimer_Tick(object? sender, EventArgs e)
     {
-        if (_closing || _activationLocked || _monitorCookies.Count == 0) return; var now = DateTime.Now;
+        if (_closing || _activationLocked) return;
+        CheckCookieExpirations();
+        if (!_monitorCookieReady) return;
+        var now = DateTime.Now;
         foreach (var item in _monitors.Where(x => x.Enabled && !x.Checking && x.NextDue is not null && x.NextDue <= now).ToList()) await CheckMonitorItemAsync(item);
     }
     private async Task CheckMonitorItemAsync(MonitorItem item)
     {
-        if (_monitorCookies.Count == 0 || item.Checking || !item.Enabled || _closing || _activationLocked) return; item.Checking = true; item.Refresh(); var revision = _monitorRevision; var snapshot = _monitorCookies.ToList();
+        var tab = _cookieTabs[MonitorTab];
+        if (tab.Connection is not { } connection || item.Checking || !item.Enabled || !IsCurrentCookie(tab, connection)) return;
+        item.Checking = true;
+        item.Refresh();
         try
         {
-            using var client = new QeshmClient(logger: Log); client.ImportCookies(snapshot); var response = await client.ReservationAvailabilityAsync(item.ServiceId, item.TransferCode, item.PlateNumber, item.PlateSeries);
-            if (_activationLocked || revision != _monitorRevision || !_monitors.Contains(item)) return; if (response.Int("status") == 401) throw new QeshmApiException("نشست پایش معتبر نیست.");
+            var response = await RequestWithCookieAsync(tab, connection,
+                (client, _) => client.ReservationAvailabilityAsync(item.ServiceId, item.TransferCode, item.PlateNumber, item.PlateSeries));
+            if (!IsCurrentCookie(tab, connection) || !_monitors.Contains(item)) return;
             var count = response.Array("sessions")?.Count ?? 0; item.TotalSlots = count; item.LastResult = count > 0 ? $"نوبت موجود است؛ {count} بازه" : "نوبت موجود نیست";
             if (count > 0)
             {
@@ -113,8 +155,19 @@ public partial class MainWindow
                     ShowMonitorNotification(item.ServiceName, $"{count} بازهٔ آزاد\nپلاک {item.PlateNumber} / {(item.PlateSeries.Length == 0 ? "—" : item.PlateSeries)}");
             }
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex) { item.TotalSlots = 0; item.LastResult = "خطا: " + ex.Message; Log("خطا در پایش نوبت: " + ex.Message); }
-        finally { item.Checking = false; item.LastCheck = DateTime.Now; item.NextDue = DateTime.Now.AddMinutes(item.IntervalMinutes); item.Refresh(); UpdateMonitorSummary(); }
+        finally
+        {
+            item.Checking = false;
+            if (IsCurrentCookie(tab, connection))
+            {
+                item.LastCheck = DateTime.Now;
+                item.NextDue = DateTime.Now.AddMinutes(item.IntervalMinutes);
+            }
+            item.Refresh();
+            UpdateMonitorSummary();
+        }
     }
     private void InitializeMonitorSounds()
     {
@@ -170,6 +223,6 @@ public partial class MainWindow
     }
     private void UpdateMonitorSummary()
     {
-        var active = _monitors.Count(x => x.Enabled && _monitorCookies.Count > 0); var available = _monitors.Count(x => x.TotalSlots > 0); MonitorSummaryText.Text = _monitors.Count == 0 ? "هنوز موردی به پایش اضافه نشده است." : $"{_monitors.Count} مورد | {active} فعال | {available} مورد دارای نوبت";
+        var active = _monitors.Count(x => x.Enabled && _monitorCookieReady); var available = _monitors.Count(x => x.TotalSlots > 0); MonitorSummaryText.Text = _monitors.Count == 0 ? "هنوز موردی به پایش اضافه نشده است." : $"{_monitors.Count} مورد | {active} فعال | {available} مورد دارای نوبت";
     }
 }

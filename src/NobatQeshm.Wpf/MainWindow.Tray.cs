@@ -60,6 +60,7 @@ public partial class MainWindow
         if (!IsVisible) Show();
         if (WindowState == WindowState.Minimized) WindowState = _lastVisibleState;
         Activate();
+        ScheduleCookieRenewal();
     }
 
     private void OpenMonitoring()
@@ -94,7 +95,7 @@ public partial class MainWindow
         foreach (var notification in _visibleNotifications.ToArray()) notification.Close();
         _logWindow.Close();
         _receiptPreview?.Dispose();
-        _client.Dispose();
+        foreach (var tab in _cookieTabs.Values) tab.Connection?.Client.Dispose();
         if (_trayIcon is null) return;
         _trayIcon.Visible = false;
         _trayIcon.ContextMenuStrip?.Dispose();

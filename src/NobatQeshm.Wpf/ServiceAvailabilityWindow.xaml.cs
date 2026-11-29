@@ -13,6 +13,7 @@ public partial class ServiceAvailabilityWindow : Window
     private readonly ObservableCollection<ServiceCapacity> _rows = [];
     private readonly CancellationTokenSource _lifetime = new();
     private bool _isClosed;
+    internal event Action? CookieExpired;
 
     internal ServiceAvailabilityWindow(QeshmClient client, string transferCode, string plateNumber, string series)
     {
@@ -87,6 +88,7 @@ public partial class ServiceAvailabilityWindow : Window
                         for (var remaining = index + 1; remaining < services.Count; remaining++)
                             _rows[remaining] = new(services[remaining].Name, "—", "بررسی نشد");
                         StatusText.Text = error.Message;
+                        ReportCookieExpiry(error);
                         return;
                     }
                 }
@@ -98,8 +100,15 @@ public partial class ServiceAvailabilityWindow : Window
         catch (QeshmApiException error)
         {
             StatusText.Text = error.Message;
+            ReportCookieExpiry(error);
         }
         finally { if (!_isClosed) RefreshButton.IsEnabled = true; }
+    }
+
+    private void ReportCookieExpiry(QeshmApiException error)
+    {
+        if (error.HttpStatus == HttpStatusCode.Unauthorized || error.BusinessStatus == 401)
+            CookieExpired?.Invoke();
     }
 
     private sealed record ServiceCapacity(string ServiceName, string Capacity, string Status);
