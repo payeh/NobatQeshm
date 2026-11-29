@@ -100,7 +100,9 @@ public partial class MainWindow
     {
         if (_cookieLoginOpen || _activationLocked || _closing || !IsVisible) return;
         _cookieLoginOpen = true;
-        var visibleTab = VisibleCookieTab;
+        var originTab = renewal is null ? MainTabs.SelectedItem as TabItem : null;
+        var originCookieTab = renewal is null ? VisibleCookieTab : null;
+        var originReservationTab = ReferenceEquals(originTab, BookingTab) ? ReservationTabs.SelectedItem : null;
         var code = "";
         try
         {
@@ -115,7 +117,12 @@ public partial class MainWindow
         if (code.Length > 0)
         {
             _pendingCookieRenewals.Remove(code);
-            RefreshCookiePickers(code, code, renewal is null ? visibleTab : null);
+            RefreshCookiePickers(code, code, originCookieTab);
+            if (originTab is not null)
+            {
+                if (originReservationTab is not null) ReservationTabs.SelectedItem = originReservationTab;
+                MainTabs.SelectedItem = originTab;
+            }
             SetStatus("کوکی ذخیره شد.");
         }
         else RefreshCookiePickers();
