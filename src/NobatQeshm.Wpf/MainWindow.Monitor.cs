@@ -17,6 +17,16 @@ public partial class MainWindow
     {
         if (SavedPlateMonitorCombo.SelectedItem is not SavedPlate p) return; MonitorTransferText.Text = p.TransferCode; MonitorPlateText.Text = p.Number; MonitorSeriesText.Text = p.Series;
     }
+
+    private void ClearMonitorVehicle_Click(object sender, RoutedEventArgs e)
+    {
+        SavedPlateMonitorCombo.SelectedIndex = -1;
+        MonitorTransferText.Clear();
+        MonitorPlateText.Clear();
+        MonitorSeriesText.Clear();
+        MonitorTransferText.Focus();
+    }
+
     private void ResetMonitorCookie()
     {
         _monitorCookieReady = false;

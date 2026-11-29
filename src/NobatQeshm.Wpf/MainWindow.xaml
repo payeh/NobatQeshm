@@ -65,7 +65,7 @@
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="پلاک‌های ذخیره‌شده" Click="ManageSavedPlates_Click" Style="{StaticResource SecondaryButton}"/>
-                    <Button Content="افزودن کوکی" Click="AddCookie_Click" Style="{StaticResource SecondaryButton}"/>
+                    <Button Content="افزودن کوکی" Click="AddCookie_Click" Style="{StaticResource SuccessButton}"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -76,6 +76,7 @@
                     <DockPanel Style="{StaticResource CookiePickerRow}">
                         <Label Content="انتخاب کوکی" Target="{Binding ElementName=BookingCookieCombo}"/>
                         <ComboBox x:Name="BookingCookieCombo" Style="{StaticResource CookiePicker}"/>
+                        <Button Content="افزودن کوکی" Click="AddCookie_Click" Style="{StaticResource SuccessButton}"/>
                     </DockPanel>
                 <TabControl x:Name="ReservationTabs" Margin="6">
                     <TabItem Header="نوبت جدید">
@@ -102,7 +103,10 @@
                                         </StackPanel>
                                         <StackPanel Width="100">
                                             <Label Content="سری (اختیاری)" Target="{Binding ElementName=ReservationSeriesText}"/>
-                                            <TextBox x:Name="ReservationSeriesText" TextChanged="BookingInput_Changed" TextAlignment="Center" FlowDirection="LeftToRight"/>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Click="ClearBookingVehicle_Click" Style="{StaticResource ClearVehicleButton}"/>
+                                                <TextBox x:Name="ReservationSeriesText" TextChanged="BookingInput_Changed" TextAlignment="Center" FlowDirection="LeftToRight"/>
+                                            </DockPanel>
                                         </StackPanel>
                                     </WrapPanel>
                                     <WrapPanel Margin="0,8,0,0">
@@ -262,9 +266,10 @@
 
             <TabItem x:Name="MonitorTab" Header="پایش نوبت">
                 <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <DockPanel Style="{StaticResource CookiePickerRow}">
+                    <DockPanel Style="{StaticResource CookiePickerRow}" LastChildFill="True">
                         <Label Content="انتخاب کوکی" Target="{Binding ElementName=MonitorCookieCombo}"/>
                         <ComboBox x:Name="MonitorCookieCombo" Style="{StaticResource CookiePicker}"/>
+                        <Button Content="افزودن کوکی" Click="AddCookie_Click" Style="{StaticResource SuccessButton}"/>
                         <TextBlock x:Name="MonitorAccountStatusText" Text="کوکی پایش را انتخاب کنید." Margin="8,0" TextWrapping="Wrap"/>
                     </DockPanel>
                     <GroupBox Grid.Row="1" Header="افزودن به پایش"><StackPanel>
@@ -283,7 +288,10 @@
                             </StackPanel>
                             <StackPanel Width="116">
                                 <Label Content="سری (اختیاری)" Target="{Binding ElementName=MonitorSeriesText}"/>
-                                <TextBox x:Name="MonitorSeriesText" TextAlignment="Center" FlowDirection="LeftToRight"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Click="ClearMonitorVehicle_Click" Style="{StaticResource ClearVehicleButton}"/>
+                                    <TextBox x:Name="MonitorSeriesText" TextAlignment="Center" FlowDirection="LeftToRight"/>
+                                </DockPanel>
                             </StackPanel>
                             <StackPanel Width="125">
                                 <Label Content="فاصله (دقیقه)" Target="{Binding ElementName=MonitorIntervalText}"/>
@@ -315,6 +323,7 @@
                     <DockPanel Style="{StaticResource CookiePickerRow}">
                         <Label Content="انتخاب کوکی" Target="{Binding ElementName=ProfileCookieCombo}"/>
                         <ComboBox x:Name="ProfileCookieCombo" Style="{StaticResource CookiePicker}"/>
+                        <Button Content="افزودن کوکی" Click="AddCookie_Click" Style="{StaticResource SuccessButton}"/>
                     </DockPanel>
                 <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <DockPanel><Button Content="به‌روزرسانی مشخصات" Click="LoadProfile_Click" DockPanel.Dock="Left"/><TextBlock x:Name="ProfileStatusText" Text="پس از ورود به‌صورت خودکار بارگذاری می‌شود" Margin="12,0"/></DockPanel>
@@ -352,6 +361,7 @@
                     <DockPanel Style="{StaticResource CookiePickerRow}">
                         <Label Content="انتخاب کوکی" Target="{Binding ElementName=PlatesCookieCombo}"/>
                         <ComboBox x:Name="PlatesCookieCombo" Style="{StaticResource CookiePicker}"/>
+                        <Button Content="افزودن کوکی" Click="AddCookie_Click" Style="{StaticResource SuccessButton}"/>
                     </DockPanel>
                 <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <DockPanel><StackPanel Orientation="Horizontal" DockPanel.Dock="Left"><Button x:Name="AddPlateButton" Content="افزودن" Click="AddPlate_Click" Style="{StaticResource SuccessButton}"/><Button Content="بارگذاری لیست" Click="LoadPlates_Click"/></StackPanel><StackPanel Orientation="Horizontal"><Button Content="صفحه قبل" Click="PreviousPlatePage_Click" Style="{StaticResource SecondaryButton}"/><Button Content="صفحه بعد" Click="NextPlatePage_Click" Style="{StaticResource SecondaryButton}"/><TextBlock x:Name="PlatePageText" Text="صفحه ۱" Margin="10,0"/></StackPanel></DockPanel>
@@ -374,6 +384,7 @@
                     <DockPanel Style="{StaticResource CookiePickerRow}">
                         <Label Content="انتخاب کوکی" Target="{Binding ElementName=PricesCookieCombo}"/>
                         <ComboBox x:Name="PricesCookieCombo" Style="{StaticResource CookiePicker}"/>
+                        <Button Content="افزودن کوکی" Click="AddCookie_Click" Style="{StaticResource SuccessButton}"/>
                     </DockPanel>
                 <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <Button Content="دریافت نرخ‌ها" Click="LoadPrices_Click" HorizontalAlignment="Left"/>
@@ -387,6 +398,7 @@
                     <DockPanel Style="{StaticResource CookiePickerRow}">
                         <Label Content="انتخاب کوکی" Target="{Binding ElementName=TrafficCookieCombo}"/>
                         <ComboBox x:Name="TrafficCookieCombo" Style="{StaticResource CookiePicker}"/>
+                        <Button Content="افزودن کوکی" Click="AddCookie_Click" Style="{StaticResource SuccessButton}"/>
                     </DockPanel>
                 <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <DockPanel><StackPanel Orientation="Horizontal" DockPanel.Dock="Left"><Button Content="بارگذاری" Click="LoadTraffic_Click"/><Button Content="صفحه قبل" Click="PreviousTrafficPage_Click" Style="{StaticResource SecondaryButton}"/><Button Content="صفحه بعد" Click="NextTrafficPage_Click" Style="{StaticResource SecondaryButton}"/><TextBlock x:Name="TrafficPageText" Text="صفحه ۱" Margin="10,0"/></StackPanel><Button Content="نمایش/بستن جزئیات" Click="ToggleTrafficDetails_Click" Style="{StaticResource SecondaryButton}"/></DockPanel>
@@ -401,6 +413,7 @@
                     <DockPanel Style="{StaticResource CookiePickerRow}">
                         <Label Content="انتخاب کوکی" Target="{Binding ElementName=DiagnosticsCookieCombo}"/>
                         <ComboBox x:Name="DiagnosticsCookieCombo" Style="{StaticResource CookiePicker}"/>
+                        <Button Content="افزودن کوکی" Click="AddCookie_Click" Style="{StaticResource SuccessButton}"/>
                     </DockPanel>
                 <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <StackPanel Orientation="Horizontal"><Button Content="قرارداد مدیریت پلاک" Click="PlateContract_Click"/><Button Content="قرارداد ثبت نوبت" Click="ReservationContract_Click"/><Button Content="وضعیت ورود / CSRF" Click="AuthDiagnostics_Click"/></StackPanel>

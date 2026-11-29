@@ -64,6 +64,14 @@
             <Setter Property="BorderBrush" Value="#C7D3DF"/>
             <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
         </Style>
+        <Style x:Key="ClearVehicleButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Content" Value="×"/>
+            <Setter Property="MinWidth" Value="32"/>
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="ToolTip" Value="پاک کردن کد شماره‌گذاری، شماره پلاک و سری"/>
+            <Setter Property="AutomationProperties.Name" Value="پاک کردن کد شماره‌گذاری، شماره پلاک و سری"/>
+        </Style>
         <Style x:Key="SuccessButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="#23844E"/>
             <Setter Property="BorderBrush" Value="#23844E"/>

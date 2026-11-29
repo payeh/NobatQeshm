@@ -29,6 +29,16 @@ public partial class MainWindow
     {
         if (SavedPlateBookingCombo.SelectedItem is not SavedPlate p) return; TransferCodeText.Text = p.TransferCode; ReservationPlateText.Text = p.Number; ReservationSeriesText.Text = p.Series;
     }
+
+    private void ClearBookingVehicle_Click(object sender, RoutedEventArgs e)
+    {
+        SavedPlateBookingCombo.SelectedIndex = -1;
+        TransferCodeText.Clear();
+        ReservationPlateText.Clear();
+        ReservationSeriesText.Clear();
+        TransferCodeText.Focus();
+    }
+
     private void BookingInput_Changed(object sender, EventArgs e)
     {
         if (_bookingSearch is not null)

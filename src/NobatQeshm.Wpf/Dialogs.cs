@@ -142,11 +142,25 @@ public sealed class SavedPlateEditWindow : Window
         Title = value is null ? "ثبت پلاک جدید" : "ویرایش پلاک"; Width = 480; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterOwner;
         _name.Text = value?.Name ?? ""; _transfer.Text = value?.TransferCode ?? ""; _number.Text = value?.Number ?? ""; _series.Text = value?.Series ?? "";
         var panel = new StackPanel { Margin = new Thickness(18) };
-        foreach (var (label, field) in new[] { ("نام پلاک", _name), ("کد شماره‌گذاری", _transfer), ("شماره پلاک", _number), ("سری پلاک (اختیاری)", _series) })
+        foreach (var (label, field) in new[] { ("نام پلاک", _name), ("کد شماره‌گذاری", _transfer), ("شماره پلاک", _number) })
         {
             panel.Children.Add(new Label { Content = label, Target = field });
             panel.Children.Add(field);
         }
+        panel.Children.Add(new Label { Content = "سری پلاک (اختیاری)", Target = _series });
+        var seriesRow = new DockPanel();
+        var clear = new Button { Style = (Style)Application.Current.Resources["ClearVehicleButton"] };
+        clear.Click += (_, _) =>
+        {
+            _transfer.Clear();
+            _number.Clear();
+            _series.Clear();
+            _transfer.Focus();
+        };
+        DockPanel.SetDock(clear, Dock.Right);
+        seriesRow.Children.Add(clear);
+        seriesRow.Children.Add(_series);
+        panel.Children.Add(seriesRow);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal }; var save = new Button { Content = "ذخیره", Style = (Style)Application.Current.Resources["SuccessButton"] }; save.Click += Save_Click;
         var cancel = new Button { Content = "انصراف", Style = (Style)Application.Current.Resources["SecondaryButton"] }; cancel.Click += (_, _) => DialogResult = false; buttons.Children.Add(save); buttons.Children.Add(cancel); panel.Children.Add(buttons); Content = panel;
     }
