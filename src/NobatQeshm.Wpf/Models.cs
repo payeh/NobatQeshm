@@ -13,6 +13,7 @@ public sealed record CookieInfo
     [JsonPropertyName("domain")] public string Domain { get; init; } = "";
     [JsonPropertyName("path")] public string Path { get; init; } = "/";
     [JsonPropertyName("secure")] public bool Secure { get; init; }
+    [JsonPropertyName("httpOnly")] public bool HttpOnly { get; init; }
     [JsonPropertyName("expires")] public long? Expires { get; init; }
 }
 

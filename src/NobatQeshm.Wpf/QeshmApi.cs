@@ -276,7 +276,7 @@ public sealed class QeshmClient : IDisposable
 
     public List<CookieInfo> ExportCookies() => _cookies.GetAllCookies().Cast<Cookie>().Select(c => new CookieInfo
     {
-        Name = c.Name, Value = c.Value, Domain = c.Domain, Path = c.Path, Secure = c.Secure,
+        Name = c.Name, Value = c.Value, Domain = c.Domain, Path = c.Path, Secure = c.Secure, HttpOnly = c.HttpOnly,
         Expires = c.Expires == DateTime.MinValue ? null : new DateTimeOffset(c.Expires.ToUniversalTime()).ToUnixTimeSeconds()
     }).ToList();
     public void ImportCookies(IEnumerable<CookieInfo> items)
@@ -286,7 +286,11 @@ public sealed class QeshmClient : IDisposable
             try
             {
                 var domain = string.IsNullOrWhiteSpace(item.Domain) ? new Uri(BaseUrl).Host : item.Domain;
-                var cookie = new Cookie(item.Name, item.Value, string.IsNullOrWhiteSpace(item.Path) ? "/" : item.Path, domain) { Secure = item.Secure };
+                var cookie = new Cookie(item.Name, item.Value, string.IsNullOrWhiteSpace(item.Path) ? "/" : item.Path, domain)
+                {
+                    Secure = item.Secure,
+                    HttpOnly = item.HttpOnly
+                };
                 if (item.Expires is long expires) cookie.Expires = DateTimeOffset.FromUnixTimeSeconds(expires).UtcDateTime;
                 _cookies.Add(cookie);
             }

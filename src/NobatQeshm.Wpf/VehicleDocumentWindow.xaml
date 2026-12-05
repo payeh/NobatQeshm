@@ -1,0 +1,18 @@
+<Window x:Class="NobatQeshm.Wpf.VehicleDocumentWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Style="{StaticResource PersianWindow}" Icon="Assets/icon.ico"
+        Width="1100" Height="820" MinWidth="640" MinHeight="480"
+        WindowStartupLocation="CenterOwner" Loaded="Window_Loaded">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="10,4">
+            <Button Content="بستن" DockPanel.Dock="Right" Click="Close_Click" Style="{StaticResource SecondaryButton}"/>
+            <TextBlock Text="برای چاپ برگه، از دکمهٔ چاپ داخل صفحهٔ سامانه استفاده کنید."
+                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="4"/>
+        </DockPanel>
+        <TextBlock x:Name="PageStatusText" DockPanel.Dock="Top" Text="در حال باز کردن صفحهٔ سامانه…"
+                   Margin="14,4,14,10" TextWrapping="Wrap"/>
+        <wv:WebView2 x:Name="SiteBrowser" FlowDirection="LeftToRight" Margin="0,0,0,1"/>
+    </DockPanel>
+</Window>
