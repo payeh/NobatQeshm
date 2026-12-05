@@ -1,38 +1,30 @@
-using System.Windows;
+using System.Windows.Controls;
 
 namespace NobatQeshm.Wpf;
 
 public partial class MainWindow
 {
-    private bool _openingVehicleDocument;
+    private VehicleDocumentPane? SelectedVehicleDocument => (ReservationTabs.SelectedItem as TabItem)?.Content as VehicleDocumentPane;
 
-    private async void OpenTrafficPermit_Click(object sender, RoutedEventArgs e) =>
-        await OpenVehicleDocumentAsync("/panel/pelak/taradod", "دریافت برگهٔ تردد");
-
-    private async void OpenCommitmentLetter_Click(object sender, RoutedEventArgs e) =>
-        await OpenVehicleDocumentAsync("/panel/pelak/taahod", "دریافت برگهٔ تعهد");
-
-    private async Task OpenVehicleDocumentAsync(string path, string title)
+    private void InitializeVehicleDocuments()
     {
-        if (_openingVehicleDocument) return;
-        var tab = _cookieTabs[TrafficTab];
-        if (tab.Connection is not { } connection)
+        var booking = _cookieTabs[BookingTab];
+        foreach (var pane in new[] { TrafficPermitPane, CommitmentPane })
         {
-            Warn("برای دریافت برگه، ابتدا کوکی حساب موردنظر را در تب تردد انتخاب کنید.");
-            return;
+            pane.Configure(_savedPlates,
+                () => RunCookieAsync(booking, "دریافت فهرست برگه‌ها", (client, _) => client.ListVehicleDocumentsAsync(pane.Kind)),
+                request => RunCookieAsync(booking, "صدور برگه", (client, _) => client.IssueVehicleDocumentAsync(pane.Kind, request)),
+                id => RunCookieAsync(booking, "دریافت برگهٔ صادرشده", (client, _) => client.GetVehicleDocumentAsync(pane.Kind, id)));
         }
-
-        _openingVehicleDocument = true;
-        try
-        {
-            var cookies = await RunCookieAsync(tab, "بررسی کوکی حساب", (client, _) => Task.FromResult(client.ExportCookies()));
-            if (cookies is null || !IsCurrentCookie(tab, connection) || MainTabs.SelectedItem != TrafficTab) return;
-
-            var page = new Uri(new Uri(connection.Client.BaseUrl), path);
-            var window = new VehicleDocumentWindow(title, page, cookies) { Owner = this };
-            window.ShowDialog();
-            if (window.NeedsLogin) ExpireCookie(tab, connection);
-        }
-        finally { _openingVehicleDocument = false; }
     }
+
+    private async void ReservationTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_cookieTabsLoaded || !ReferenceEquals(e.OriginalSource, ReservationTabs) || MainTabs.SelectedItem != BookingTab)
+            return;
+        await LoadSelectedVehicleDocumentsAsync();
+    }
+
+    private Task LoadSelectedVehicleDocumentsAsync() =>
+        SelectedVehicleDocument?.LoadHistoryAsync() ?? Task.CompletedTask;
 }

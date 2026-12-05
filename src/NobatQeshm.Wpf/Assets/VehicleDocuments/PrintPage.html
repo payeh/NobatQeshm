@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>{{title}}</title>
+    <style>
+        @font-face { font-family: Estedad; src: url(data:font/woff2;base64,{{font}}) format("woff2"); }
+        * { box-sizing: border-box; }
+        html { background: white; }
+        body { margin: 0; color: #0f172a; font: 16px/1.5 Estedad, Tahoma, sans-serif; }
+        p, h1, h2 { margin: 0; }
+        .sheet { width: 100%; padding: 32px 24px; border-radius: 12px; box-shadow: 0 0 0 1px #e2e8f0; }
+        .permit { padding-block: 28px; }
+        .masthead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+        .masthead img { width: auto; height: 80px; object-fit: contain; }
+        .masthead img.police { height: 96px; }
+        .masthead-center { padding-top: 8px; text-align: center; font-weight: bold; font-size: 18px; }
+        .identifiers { margin-top: 24px; margin-inline-start: auto; width: max-content; text-align: left; font-size: 14px; }
+        .identifiers div + div { margin-top: 4px; }
+        .commitment h1 { margin: 28px 0; text-align: center; font-size: 24px; line-height: 32px; font-weight: 800; letter-spacing: .025em; }
+        .statement { text-align: justify; font-size: 15px; line-height: 2.9; }
+        .field { display: inline-block; margin-inline: 4px; padding-inline: 4px; text-align: center; font-weight: bold; white-space: nowrap; }
+        .signature { display: flex; justify-content: space-between; margin-top: 80px; padding-inline: 16px; text-align: center; }
+        .signature-sign { line-height: 40px; }
+        .permit .masthead img { height: 72px; }
+        .permit .masthead img.police { height: 88px; }
+        .permit .masthead-center { padding-top: 4px; font-size: 15px; }
+        .permit h1 { margin-top: 10px; font-size: 23px; font-weight: 800; letter-spacing: .025em;
+                     text-decoration: underline 2px; text-underline-offset: 7px; }
+        .permit .identifiers { margin-top: 20px; font-size: 13px; text-align: right; }
+        .validity { margin-top: 14px; text-align: center; font-size: 14.5px; font-weight: bold; }
+        .explanation, .conditions { margin-top: 18px; text-align: justify; font-size: 12.5px; line-height: 2.1; }
+        table { width: 100%; margin-top: 12px; border-collapse: collapse; text-align: center; font-size: 12px; line-height: 1.25; }
+        table.owner { margin-top: 18px; }
+        th, td { border: 1px solid #334155; padding: 6px 4px; }
+        td { padding-block: 8px; font-weight: bold; }
+        .permit h2 { margin-top: 20px; text-align: center; font-size: 14.5px; font-weight: 800;
+                     text-decoration: underline 2px; text-underline-offset: 4px; }
+        .conditions { margin-top: 12px; }
+        .conditions p + p { margin-top: 8px; }
+        .stamps { margin-top: 20px; }
+        .stamps td { height: 88px; }
+        @media (min-width: 640px) {
+            .commitment { padding: 40px; }
+            .permit { padding: 36px 32px; }
+        }
+        @page { size: A4 portrait; margin: 10mm; }
+        @media print {
+            html, body { margin: 0; padding: 0; }
+            .sheet { break-inside: avoid; page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+{{document}}
+<template id="font-license">{{font_license}}</template>
+</body>
+</html>

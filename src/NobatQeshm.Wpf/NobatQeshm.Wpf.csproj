@@ -9,7 +9,7 @@
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <AssemblyTitle>سامانه نوبت قشم</AssemblyTitle>
     <Product>سامانه نوبت قشم</Product>
-    <Version>1.0.14</Version>
+    <Version>1.0.15</Version>
   </PropertyGroup>
   <ItemGroup>
     <Using Remove="System.Drawing" />
@@ -22,6 +22,7 @@
   <ItemGroup>
     <Resource Include="Assets\icon.ico" />
     <EmbeddedResource Include="Assets\receipt_template.html" LogicalName="NobatQeshm.ReceiptTemplate.html" />
+    <EmbeddedResource Include="Assets\VehicleDocuments\*" LogicalName="NobatQeshm.VehicleDocuments.%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(ActivationSmsKeyFile)" LogicalName="NobatQeshm.ActivationSmsKey"
                       Condition="'$(ActivationSmsKeyFile)' != ''" />
   </ItemGroup>

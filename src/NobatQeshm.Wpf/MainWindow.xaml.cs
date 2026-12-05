@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         MonitorGrid.ItemsSource = _monitors; MonitorServicesItems.ItemsSource = _monitorServices;
         MonitorServicesItems.ItemTemplate = BuildMonitorServiceTemplate();
         InitializeCookieTabs();
+        InitializeVehicleDocuments();
         ResetPlatesCookie();
         InitializeMonitorSounds();
         InitializeMonitorSettings(monitorSettingsPath ?? AppPaths.MonitorSettings);

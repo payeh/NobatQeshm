@@ -18,7 +18,8 @@ public partial class MainWindow
 
     private void InitializeCookieTabs()
     {
-        RegisterCookieTab(BookingTab, BookingCookieCombo, ResetBookingCookie, () => Task.WhenAll(LoadServicesAsync(), LoadReservationsAsync()));
+        RegisterCookieTab(BookingTab, BookingCookieCombo, ResetBookingCookie,
+            () => Task.WhenAll(LoadServicesAsync(), LoadReservationsAsync(), LoadSelectedVehicleDocumentsAsync()));
         RegisterCookieTab(MonitorTab, MonitorCookieCombo, ResetMonitorCookie, LoadMonitorServicesAsync);
         RegisterCookieTab(ProfileTab, ProfileCookieCombo, ResetProfileCookie, LoadProfileAsync);
         RegisterCookieTab(PlatesTab, PlatesCookieCombo, ResetPlatesCookie, LoadPlatesAsync);

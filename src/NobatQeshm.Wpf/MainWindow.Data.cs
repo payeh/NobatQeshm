@@ -107,6 +107,9 @@ public partial class MainWindow
 
     private void ResetBookingCookie()
     {
+        var hasAccount = _cookieTabs[BookingTab].Connection is not null;
+        TrafficPermitPane.ResetAccount(hasAccount);
+        CommitmentPane.ResetAccount(hasAccount);
         ResetBookingSearch("برای کوکی انتخاب‌شده نوبت‌های آزاد را بررسی کنید.");
         ServiceCombo.ItemsSource = null;
         ServicesStatusText.Text = "";

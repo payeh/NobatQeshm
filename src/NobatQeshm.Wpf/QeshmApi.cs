@@ -140,6 +140,52 @@ public sealed class QeshmClient : IDisposable
     public Task<JsonObject> ListPlatesAsync(int page = 1, CancellationToken token = default) => JsonRequestAsync(HttpMethod.Post, "/api/private/pol-laft/plk", new JsonObject { ["pageNumber"] = page }, token: token);
     public Task<JsonObject> GetPricesAsync(CancellationToken token = default) => JsonRequestAsync(HttpMethod.Post, "/api/public/pol-laft/pol-prices", token: token);
     public Task<JsonObject> ListTrafficAsync(int page = 1, CancellationToken token = default) => JsonRequestAsync(HttpMethod.Post, "/api/private/pol-laft/pol-entry", new JsonObject { ["pageNumber"] = page }, token: token);
+
+    internal async Task<List<VehicleDocumentListItem>> ListVehicleDocumentsAsync(VehicleDocumentKind kind)
+    {
+        var response = await JsonRequestAsync(HttpMethod.Get, VehicleDocumentPath(kind));
+        if (response.Int("status") is not (0 or 200) || response.Array("list") is not { } rows)
+            throw VehicleDocumentError(response);
+        return rows.OfType<JsonObject>().Select(VehicleDocumentListItem.FromResponse).ToList();
+    }
+
+    internal async Task<JsonObject> GetVehicleDocumentAsync(VehicleDocumentKind kind, string id) =>
+        ValidateIssuedDocument(await JsonRequestAsync(HttpMethod.Get, VehicleDocumentPath(kind) + "?id=" + Uri.EscapeDataString(id)));
+
+    internal async Task<JsonObject> IssueVehicleDocumentAsync(VehicleDocumentKind kind, VehicleDocumentRequest request)
+    {
+        var body = new JsonObject
+        {
+            ["transferCode"] = request.TransferCode,
+            ["plkNumber"] = request.PlateNumber,
+            ["plkSeriesNumber"] = request.Series
+        };
+        if (kind == VehicleDocumentKind.TrafficPermit)
+        {
+            body["clientFirstName"] = request.ClientFirstName;
+            body["clientLastName"] = request.ClientLastName;
+            body["clientMelliCode"] = request.ClientNationalCode;
+            body["powerOfAttorneyNumber"] = request.PowerOfAttorneyNumber;
+        }
+        return ValidateIssuedDocument(await JsonRequestAsync(HttpMethod.Post, VehicleDocumentPath(kind), body));
+    }
+
+    private static string VehicleDocumentPath(VehicleDocumentKind kind) =>
+        kind == VehicleDocumentKind.TrafficPermit ? "/api/private/pelak/taradod" : "/api/private/pelak/taahod";
+
+    private static JsonObject ValidateIssuedDocument(JsonObject response)
+    {
+        if (response.Int("status") != 200 || response.Object("vehicleInfo") is null ||
+            response.Object("ownerInfo") is null || response.Object("letterInfo").Text("serialNumber").Length == 0 ||
+            response.Object("letterInfo").Text("createdDate").Length == 0 || response.Text("deadline", "validity").Length == 0)
+            throw VehicleDocumentError(response);
+        return response;
+    }
+
+    private static QeshmApiException VehicleDocumentError(JsonObject response) =>
+        new(response.TextOr("سامانه اطلاعات معتبر برگه را برنگرداند.", "msg", "message", "error"),
+            businessStatus: response.Int("status"));
+
     public Task<JsonObject> ListReservationsAsync(CancellationToken token = default) => JsonRequestAsync(HttpMethod.Get, "/api/private/pelak/reservation", token: token);
     public Task<JsonObject> ReservationAvailabilityAsync(string serviceId, string transferCode, string plateNumber, string series, CancellationToken token = default) =>
         JsonRequestAsync(HttpMethod.Post, "/api/private/pelak/reservation", new JsonObject

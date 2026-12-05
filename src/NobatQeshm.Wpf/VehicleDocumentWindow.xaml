@@ -8,11 +8,11 @@
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="10,4">
             <Button Content="بستن" DockPanel.Dock="Right" Click="Close_Click" Style="{StaticResource SecondaryButton}"/>
-            <TextBlock Text="برای چاپ برگه، از دکمهٔ چاپ داخل صفحهٔ سامانه استفاده کنید."
-                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="4"/>
+            <Button x:Name="PrintButton" Content="چاپ برگه" DockPanel.Dock="Left" Click="Print_Click"
+                    IsEnabled="False" Style="{StaticResource SuccessButton}" HorizontalAlignment="Left"/>
         </DockPanel>
-        <TextBlock x:Name="PageStatusText" DockPanel.Dock="Top" Text="در حال باز کردن صفحهٔ سامانه…"
+        <TextBlock x:Name="PageStatusText" DockPanel.Dock="Top" Text="در حال آماده‌سازی پیش‌نمایش…"
                    Margin="14,4,14,10" TextWrapping="Wrap"/>
-        <wv:WebView2 x:Name="SiteBrowser" FlowDirection="LeftToRight" Margin="0,0,0,1"/>
+        <wv:WebView2 x:Name="DocumentBrowser" FlowDirection="LeftToRight" Margin="0,0,0,1"/>
     </DockPanel>
 </Window>
